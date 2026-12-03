@@ -27,7 +27,7 @@ class AdminAccessMiddleware
         }
         
         if (!in_array(request()->route()->getName(), ['admin.login.post', 'admin.login']) && !auth()->guard('admin')->check()) {
-            return redirect()->route('admin.login');
+            return redirect()->guest(route('admin.login'));
         }
         
         return $next($request);
