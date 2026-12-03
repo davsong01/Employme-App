@@ -998,6 +998,10 @@ class UserController extends Controller
                         })
                         ->delete();
                 }
+
+                if ($existingTransaction) {
+                    PaymentService::syncProgramUserPaymentState($existingTransaction->fresh());
+                }
             }
             
             DB::commit();

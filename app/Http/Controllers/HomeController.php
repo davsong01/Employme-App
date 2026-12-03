@@ -139,16 +139,12 @@ class HomeController extends Controller
             //get materials count
             $materialsCount = Material::where('program_id', $program->id)->count();
 
-            // $data = TempTransaction::whereRaw('JSON_CONTAINS(program_ids, ?)',[$program->id]
-            // )->where('user_id', resolveAuthUser()->id)->first() ?? collect([]);
-            $data = getTransactionFromProgramIds($program->id);
+            $payment = getTransactionFromProgramIds($program->id);
 
-            // `getTransactionFromProgramIds` may return a Collection or an object/array.
-            // Use `data_get` to safely retrieve values without raising a "property does not exist on collection" error.
-            $balance = \data_get($data, 'balance', 0);
-            $paid = (\data_get($data, 'currency_symbol') ?? '₦') . number_format(\data_get($data, 'amount', 0));
-            $currency_symbol = \data_get($data, 'currency_symbol', '₦');
-            $facilitator = \data_get($data, 'facilitator_id');
+            $balance = (float) ($payment?->balance ?? 0);
+            $paid = ($payment?->currency_symbol ?? '₦') . number_format($payment?->amount ?? 0);
+            $currency_symbol = $payment?->currency_symbol ?? '₦';
+            $facilitator = $payment?->facilitator_id;
             
             if ($facilitator) {
                 $facilitator = User::select('name')->whereId($facilitator)->value('name');

@@ -268,19 +268,17 @@ class Program extends Model
             ->selectRaw("
                 (
                     SELECT COUNT(*)
-                    FROM temp_transactions tt
-                    WHERE tt.status='complete'
-                    AND tt.balance=0
-                    AND JSON_CONTAINS(tt.program_ids, JSON_ARRAY(programs.id))
+                    FROM program_user pu
+                    WHERE pu.program_id = programs.id
+                    AND pu.balance <= 0
                 ) as fully_paid
             ")
             ->selectRaw("
                 (
                     SELECT COUNT(*)
-                    FROM temp_transactions tt
-                    WHERE tt.status='complete'
-                    AND tt.balance>0
-                    AND JSON_CONTAINS(tt.program_ids, JSON_ARRAY(programs.id))
+                    FROM program_user pu
+                    WHERE pu.program_id = programs.id
+                    AND pu.balance > 0
                 ) as part_paid
             ");
     }

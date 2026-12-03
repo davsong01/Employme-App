@@ -30,6 +30,8 @@ class TransactionLookupTest extends TestCase
         Schema::create('temp_transactions', function (Blueprint $table): void {
             $table->id();
             $table->unsignedBigInteger('user_id')->nullable();
+            $table->string('transid')->nullable();
+            $table->string('status')->nullable();
             $table->json('program_ids')->nullable();
             $table->decimal('amount', 11, 2)->default(0);
             $table->decimal('balance', 11, 2)->default(0);
@@ -38,10 +40,12 @@ class TransactionLookupTest extends TestCase
         });
     }
 
-    public function test_current_program_user_payment_overrides_stale_temp_transaction(): void
+    public function test_program_user_row_is_the_canonical_payment_state(): void
     {
         DB::table('temp_transactions')->insert([
             'user_id' => 7,
+            'transid' => 'PAY-126',
+            'status' => 'complete',
             'program_ids' => json_encode([126]),
             'amount' => 35000,
             'balance' => 35000,
@@ -56,6 +60,7 @@ class TransactionLookupTest extends TestCase
             'amount' => 70000,
             'balance' => 0,
             'currency_symbol' => '₦',
+            'transid' => 'PAY-126',
             'created_at' => now()->subDay(),
             'updated_at' => now(),
         ]);

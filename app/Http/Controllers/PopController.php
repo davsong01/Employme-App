@@ -406,12 +406,29 @@ class PopController extends Controller
                 ->exists();
 
             if ($programUserExists) {
+                $pivotTransid = DB::table('program_user')
+                    ->where('user_id', $userId)
+                    ->where('program_id', $data['training_id'])
+                    ->value('transid');
 
-                $transaction = TempTransaction::where([
+                $transaction = $pivotTransid
+                    ? TempTransaction::where('transid', $pivotTransid)->where('user_id', $userId)->first()
+                    : null;
+
+                $transaction ??= TempTransaction::where([
                     'email' => $data['email'],
                     'program_id' => $data['training_id'],
                     'status' => 'initiated',
-                ])->first();
+                ])->latest('id')->first();
+            }
+
+            if (! $transaction && $userId) {
+                $transaction = TempTransaction::where('user_id', $userId)
+                    ->where('program_id', $data['training_id'])
+                    ->where('is_package', $programType === 'package')
+                    ->orderByRaw('CASE WHEN balance > 0 THEN 0 ELSE 1 END')
+                    ->latest('id')
+                    ->first();
             }
         }
 
@@ -541,6 +558,14 @@ class PopController extends Controller
                 $addProgram = PaymentService::adminAddNewParticipant($prepareData);
                 
                 if ($addProgram['status']) {
+                    $createdTransaction = $addProgram['transaction'] ?? null;
+                    $paymentThread = $createdTransaction
+                        ? PaymentThread::where('payment_id', $createdTransaction->id)->latest('id')->first()
+                        : null;
+                    $pop->update([
+                        'temp_transaction_id' => $createdTransaction?->id,
+                        'payment_thread_id' => $paymentThread?->id,
+                    ]);
                     $pop->delete();
                     return redirect(route('payments.index'))->with('message', 'Student added succesfully');
                 }else{
@@ -562,6 +587,10 @@ class PopController extends Controller
                     $response = PaymentService::handleBalancePayment($transaction, $transaction->balance, $bData);
     
                     if ($response['status']) {
+                        $pop->update([
+                            'temp_transaction_id' => $transaction->id,
+                            'payment_thread_id' => $response['payment_thread']?->id,
+                        ]);
                         $pop->delete();
     
                         return redirect(route('payments.index'))->with('message', 'Balance Payment added succesfully');
@@ -585,6 +614,10 @@ class PopController extends Controller
                     $completePayment = PaymentService::completePayment($transaction);
                     
                     if($completePayment['status']){
+                        $pop->update([
+                            'temp_transaction_id' => $transaction->id,
+                            'payment_thread_id' => $completePayment['payment_thread']?->id,
+                        ]);
                         $data['balance'] = $completePayment['balance'];
                         $data['programs'] = $transaction->allPrograms()->toArray();
                         $data['payment_type'] = $transaction->payment_type ?? $transaction->type;
@@ -696,7 +729,7 @@ class PopController extends Controller
             return abort(404);
         }
 
-        $realpath = base_path() . '/uploads/pop' . '/' . $filename;
+        $realpath = base_path() . '/uploads/payments' . '/' . $filename;
         return response()->download($realpath);
     }
 

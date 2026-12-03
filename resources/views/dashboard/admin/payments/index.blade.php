@@ -365,7 +365,7 @@
                                         @else
                                             N/A
                                         @endif
-                                        @if($transaction->paymentthreads->count() > 0)
+                                        @if($transaction->paymentthreads->count() > 0 || $transaction->proofs->count() > 0)
                                         <br>
                                         <strong>Paid At:</strong> {{ $transaction->created_at }} 
                                         @endif
@@ -423,8 +423,36 @@
                                                                         @endif
                                                                     </div>
                                                                 </div>
+                                                                @if($thread->proofs->isNotEmpty())
+                                                                    <div class="mt-3">
+                                                                        <strong>Proof of payment</strong>
+                                                                        <div class="d-flex flex-wrap gap-2 mt-2">
+                                                                            @foreach($thread->proofs as $proof)
+                                                                                <a href="{{ url('/uploads/'.$proof->file_path) }}" target="_blank" rel="noopener" title="Open proof of payment">
+                                                                                    <img src="{{ url('/uploads/'.$proof->file_path) }}" alt="Proof of payment from {{ $proof->name }}" class="img-thumbnail" style="width: 100px; max-height: 100px; object-fit: cover;">
+                                                                                </a>
+                                                                            @endforeach
+                                                                        </div>
+                                                                    </div>
+                                                                @endif
                                                                 <hr>
                                                             @endforeach
+                                                            @php
+                                                                $threadProofIds = $transaction->paymentthreads->flatMap(fn ($thread) => $thread->proofs->pluck('id'))->all();
+                                                                $unassignedProofs = $transaction->proofs->whereNotIn('id', $threadProofIds);
+                                                            @endphp
+                                                            @if($unassignedProofs->isNotEmpty())
+                                                                <div class="mt-3">
+                                                                    <strong>Other proofs linked to this transaction</strong>
+                                                                    <div class="d-flex flex-wrap gap-2 mt-2">
+                                                                        @foreach($unassignedProofs as $proof)
+                                                                            <a href="{{ url('/uploads/'.$proof->file_path) }}" target="_blank" rel="noopener" title="Open proof of payment">
+                                                                                <img src="{{ url('/uploads/'.$proof->file_path) }}" alt="Proof of payment from {{ $proof->name }}" class="img-thumbnail" style="width: 100px; max-height: 100px; object-fit: cover;">
+                                                                            </a>
+                                                                        @endforeach
+                                                                    </div>
+                                                                </div>
+                                                            @endif
                                                         </div>
 
                                                         <div class="modal-footer">

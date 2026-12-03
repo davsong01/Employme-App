@@ -1075,33 +1075,16 @@ if (!function_exists('getPriceRangeMultiCurrency')) {
 }
 
 if (!function_exists('getTransactionFromProgramIds')) {
+    /** Retrieve the current payment state for a user-program enrollment. */
     function getTransactionFromProgramIds(int $program_id, ?int $user_id = null)
     {
         $user_id = $user_id ?? resolveAuthUser()->id;
 
-        // Only return a payment record when the user still has an active
-        // program association for this course. This keeps payment history
-        // intact while allowing admins to remove access cleanly.
-        $hasActiveProgram = Transaction::where('user_id', $user_id)
-            ->where('program_id', $program_id)
-            ->exists();
-
-        if (! $hasActiveProgram) {
-            return null;
-        }
-
-        // The program_user record is the source of truth for the participant's
-        // current payment state. Temp transactions are payment logs and may
-        // still contain the original installment balance after an admin has
-        // corrected or completed the payment.
         return Transaction::where('user_id', $user_id)
             ->where('program_id', $program_id)
             ->latest('updated_at')
-            ->first()
-            ?? TempTransaction::whereJsonContains('program_ids', $program_id)
-                ->where('user_id', $user_id)
-                ->latest('updated_at')
-                ->first();
+            ->latest('id')
+            ->first();
     }
 }
 

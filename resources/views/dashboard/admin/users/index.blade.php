@@ -160,6 +160,11 @@
                                 </td>
                                 <td class="text-end" data-label="Manage">
                                     <div class="d-none d-md-inline-flex justify-content-end gap-1">
+                                        @if(canUserAccessPermission(['payments.index'])['payments.index'])
+                                            <a data-bs-toggle="tooltip" data-placement="top" title="Payment transactions" class="btn btn-outline-success btn-sm" href="{{ route('payments.index', ['email' => $user->email]) }}">
+                                                <i class="fa fa-credit-card"></i>
+                                            </a>
+                                        @endif
                                         @if(canUserAccessPermission(['users.edit'])['users.edit'])
                                             <a data-bs-toggle="tooltip" data-placement="top" title="Edit User" class="btn btn-outline-primary btn-sm" href="{{ route('users.edit', $user->id) }}">
                                                 <i class="fa fa-edit"></i>
@@ -190,6 +195,13 @@
                                             More
                                         </button>
                                         <ul class="dropdown-menu dropdown-menu-end">
+                                            @if(canUserAccessPermission(['payments.index'])['payments.index'])
+                                                <li>
+                                                    <a class="dropdown-item" href="{{ route('payments.index', ['email' => $user->email]) }}">
+                                                        <i class="fa fa-credit-card me-2"></i>Payment transactions
+                                                    </a>
+                                                </li>
+                                            @endif
                                             @if(canUserAccessPermission(['users.edit'])['users.edit'])
                                                 <li>
                                                     <a class="dropdown-item" href="{{ route('users.edit', $user->id) }}">

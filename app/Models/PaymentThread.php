@@ -19,4 +19,9 @@ class PaymentThread extends Model
     {
         return $this->belongsTo(User::class, 'user_id');
     }
+
+    public function proofs()
+    {
+        return $this->hasMany(Pop::class, 'payment_thread_id')->withTrashed();
+    }
 }

@@ -151,7 +151,7 @@
                                 <td>
                                     <a href="#" data-bs-toggle="modal" data-bs-target="#myModal{{ $pop->id }}">
                                         <img title="View Proof of Payment" id="myImg{{ $pop->id }}"
-                                            src="{{ url('/uploads/'.$pop->file) }}"
+                                            src="{{ url('/uploads/'.$pop->file_path) }}"
                                             alt="{{ $pop->name }}"
                                             class="img-thumbnail" style="width: 60px;">
                                     </a>
@@ -165,7 +165,7 @@
                                                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                             </div>
                                             <div class="modal-body">
-                                                <img src="{{ url('/uploads/'.$pop->file) }}" alt="{{ $pop->name }}" class="img-fluid">
+                                                <img src="{{ url('/uploads/'.$pop->file_path) }}" alt="{{ $pop->name }}" class="img-fluid">
                                             </div>
                                             <div class="modal-footer">
                                                 <button type="button" class="btn btn-secondary"  data-bs-dismiss="modal">Close</button>

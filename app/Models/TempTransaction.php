@@ -59,5 +59,10 @@ class TempTransaction extends Model
         return $this->hasMany(PaymentThread::class, 'parent_transaction_id', 'invoice_id');
     }
 
+    public function proofs()
+    {
+        return $this->hasMany(Pop::class, 'temp_transaction_id')->withTrashed();
+    }
+
     
 }

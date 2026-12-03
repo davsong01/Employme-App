@@ -40,5 +40,18 @@ class Pop extends Model
         return $this->belongsTo(TempTransaction::class, 'temp_transaction_id');
     }
 
+    public function paymentThread()
+    {
+        return $this->belongsTo(PaymentThread::class, 'payment_thread_id');
+    }
+
+    public function getFilePathAttribute(): string
+    {
+        $storedPath = (string) $this->attributes['file'];
+        $decodedPath = base64_decode($storedPath, true);
+
+        return $decodedPath !== false && $decodedPath !== '' ? $decodedPath : $storedPath;
+    }
+
     
 }

@@ -11,6 +11,7 @@ use App\Models\Currency;
 use App\Models\CouponUser;
 use App\Models\PaymentThread;
 use App\Models\TempTransaction;
+use App\Models\Transaction;
 use App\Services\CouponService;
 use Illuminate\Support\Facades\DB;
 
@@ -311,11 +312,11 @@ class PaymentService
         $user->phone = $transaction->phone;
         $user->save();
 
-        $data = [
-            'transid' => $transaction->transid,
+        $data = self::programUserPaymentAttributes($transaction);
+        $data = array_merge($data, [
             'created_at' => now(),
             'updated_at' => now(),
-        ];
+        ]);
 
         $programIds = $transaction->is_package ? $transaction->program_ids : [$transaction->program_id];
 
@@ -330,8 +331,55 @@ class PaymentService
         $transaction->update([
             'user_id' => $user->id
         ]);
+
+        self::syncProgramUserPaymentState($transaction->fresh());
         
         return $user;
+    }
+
+    /** Keep the participant-program row as the canonical payment state. */
+    public static function syncProgramUserPaymentState(TempTransaction $transaction): void
+    {
+        if (! $transaction->user_id) {
+            return;
+        }
+
+        $programIds = $transaction->is_package
+            ? (array) ($transaction->program_ids ?? [])
+            : [(int) $transaction->program_id];
+
+        foreach (array_unique(array_map('intval', $programIds)) as $programId) {
+            Transaction::where('user_id', $transaction->user_id)
+                ->where('program_id', $programId)
+                ->where('transid', $transaction->transid)
+                ->update(self::programUserPaymentAttributes($transaction));
+        }
+    }
+
+    private static function programUserPaymentAttributes(TempTransaction $transaction): array
+    {
+        $balance = (float) ($transaction->balance ?? 0);
+
+        return [
+            'transid' => $transaction->transid,
+            'invoice_id' => $transaction->invoice_id,
+            'amount' => (float) ($transaction->amount ?? 0),
+            'balance' => $balance,
+            'paymentStatus' => $balance <= 0 ? 1 : 0,
+            'paymenttype' => ucfirst(strtolower((string) ($transaction->payment_type ?? $transaction->type ?? 'full'))),
+            't_type' => $transaction->t_type,
+            't_location' => $transaction->location,
+            'training_mode' => $transaction->training_mode,
+            'facilitator_id' => $transaction->facilitator_id,
+            'currency' => $transaction->currency,
+            'currency_symbol' => $transaction->currency_symbol,
+            'payment_mode' => $transaction->payment_mode,
+            'preferred_timing' => $transaction->preferred_timing,
+            'coupon_id' => $transaction->coupon_id,
+            'coupon_amount' => $transaction->coupon_amount ?? $transaction->discount,
+            'coupon_code' => $transaction->coupon_code,
+            'updated_at' => now(),
+        ];
     }
 
     // public static function getExistingTransactionAndBalance($pop)
@@ -408,7 +456,11 @@ class PaymentService
             'balance' => $balance,
         ]);
 
-        PaymentThread::create([
+        if ($existingTransaction instanceof TempTransaction) {
+            self::syncProgramUserPaymentState($existingTransaction->fresh());
+        }
+
+        $paymentThread = PaymentThread::create([
             'program_id' => $existingTransaction->program_id,
             'user_id' => $existingTransaction->user_id,
             'payment_id' => $existingTransaction->id,
@@ -421,6 +473,7 @@ class PaymentService
         return [
             'status' => true,
             'message' => 'Balance Payment added succesfully',
+            'payment_thread' => $paymentThread,
         ];
     }
 
@@ -450,7 +503,7 @@ class PaymentService
             self::createUserAndAttachPrograms($transaction);
             $transaction = $transaction->fresh();
 
-            PaymentThread::create([
+            $paymentThread = PaymentThread::create([
                 'program_id'   => $transaction->program_id,
                 'admin_id'      => auth()->guard('admin')->user()->id ?? null,
                 'user_id'      => $transaction->user_id,
@@ -477,6 +530,7 @@ class PaymentService
                 'paymentStatus' => $paymentStatus,
                 'message' => $message,
                 'payment_type' => $payment_type,
+                'payment_thread' => $paymentThread,
                 'coupon_applied' => $coupon_applied ?? null,
                 'balance' => $balance
             ];

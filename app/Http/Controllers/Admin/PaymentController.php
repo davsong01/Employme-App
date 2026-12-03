@@ -32,7 +32,7 @@ class PaymentController extends Controller
     {
 
         if (canUserAccessPermission(['payments.index']) && !checkRoleHas(['Student'])) {
-            $transactions = TempTransaction::where('status','complete')->with('group:id,p_name','program:id,p_name,modes,locations,allow_preferred_timing', 'paymentthreads','user:id,name,email,phone,last_login','coupon')->orderBy('created_at', 'DESC');
+            $transactions = TempTransaction::where('status','complete')->with('group:id,p_name','program:id,p_name,modes,locations,allow_preferred_timing', 'paymentthreads.proofs', 'proofs', 'user:id,name,email,phone,last_login','coupon')->orderBy('created_at', 'DESC');
             
             if ($request->filled('transid')) {
                 $transactions->where('transid', $request->transid);
@@ -313,6 +313,7 @@ class PaymentController extends Controller
                 'type' => $request->type ?? $transaction->type,
             ]);
             $transaction = $transaction->fresh();
+            PaymentService::syncProgramUserPaymentState($transaction);
 
             return response()->json([
                 'success' => true,
