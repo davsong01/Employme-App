@@ -87,6 +87,7 @@
         .summary-table { width: 260px; float: right; margin-top: 10px; }
         .summary-table td { padding: 4px 0; font-size: 13px; }
         .total-row { color: #28a745; font-size: 16px; font-weight: 700; }
+        .total-row.failed { color: #dc3545; }
         
         .status-pill {
             display: inline-block;
@@ -212,7 +213,7 @@
                     <td style="color:#888">Pass Mark Threshold</td>
                     <td style="text-align: right; font-weight:700">{{ $details->scoresettings->passmark }}</td>
                 </tr>
-                <tr class="total-row">
+                <tr class="total-row {{ $details->total_score < $details->scoresettings->passmark ? 'failed' : '' }}">
                     <td>Final Score Achieved</td>
                     <td style="text-align: right;">{{ $details->total_score }}</td>
                 </tr>
