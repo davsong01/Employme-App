@@ -26,6 +26,27 @@ use Intervention\Image\Facades\Image;
 
 class CertificateController extends Controller
 {
+    public function download($filename)
+    {
+        $certificate = Certificate::where('file', $filename)->firstOrFail();
+        if (auth()->check() && checkRoleHas(['Student'])) {
+            abort_unless((int) $certificate->user_id === (int) resolveAuthUser()->id, 403);
+        }
+
+        if (! (auth()->check() && checkRoleHas(['Admin']))) {
+            $program = Program::findOrFail($certificate->program_id);
+            if ($error = programPaymentRestrictionError($program, 'certificates', (int) $certificate->user_id)) {
+                return response($error, 403);
+            }
+        }
+
+        $root = realpath(base_path('uploads/certificates'));
+        $realpath = realpath(base_path('uploads/certificates/' . basename($filename)));
+        abort_unless($root && $realpath && str_starts_with($realpath, $root . DIRECTORY_SEPARATOR) && is_file($realpath), 404);
+
+        return response()->download($realpath);
+    }
+
     public function index(Request $request)
     {
         $i = 1;
@@ -114,13 +135,8 @@ class CertificateController extends Controller
                 return back()->with('error', 'Certificates not yet out for this training!');
             }
             
-            if ($program->allow_payment_restrictions_for_certificates == 'yes') {
-                $balance = $transaction?->balance ?? 0;
-                $currency = $transaction?->currency_symbol ?? '₦';
-
-                if ($balance > 0) {
-                    return back()->with('error', 'Please Pay your balance of ' . $currency . number_format($balance) . ' in order to get view/download certificate');
-                }
+            if ($error = programPaymentRestrictionError($program, 'certificates')) {
+                return back()->with('error', $error);
             }
 
             if ($program->only_certified_should_see_certificate == 'yes') {

@@ -40,28 +40,8 @@ class TestsController extends Controller
             // ------------------------------------
             //  PAYMENT CHECK (SAFE VERSION)
             // ------------------------------------
-            if ($program->allow_payment_restrictions_for_post_class_tests === 'yes') {
-                $payment = getTransactionFromProgramIds($request->p_id);
-                $balance = $payment?->balance ?? 0;
-                $currency = $payment?->currency_symbol ?? '₦';
-                
-                $specialCandidates = [
-                    // 20250
-                ];
-                
-                if (
-                    $payment &&
-                    $balance > 0 &&
-                    !in_array($payment->user_id, $specialCandidates)
-                ) {
-                    return back()->with(
-                        'error',
-                        'Please Pay your balance of ' .
-                            ($currency ?? '') .
-                            number_format($balance) .
-                            ' in order to get access to tests'
-                    );
-                }
+            if ($error = programPaymentRestrictionError($program, 'post_class_tests')) {
+                return back()->with('error', $error);
             }
 
             $i = 1;
@@ -146,6 +126,14 @@ class TestsController extends Controller
     public function store(Request $request)
     {
         $program = Program::find($request->p_id);
+        if (checkRoleHas(['Student'])) {
+            $module = Module::findOrFail($request->mod_id);
+            abort_unless((int) $module->program_id === (int) $request->p_id, 404);
+            $program = $module->program;
+            if ($error = programPaymentRestrictionError($program, 'post_class_tests')) {
+                return back()->with('error', $error);
+            }
+        }
         
         $class_test_details = $request->except(['_token', 'mod_id', 'id', 'prefix__']);
         $resit = false;
@@ -167,7 +155,7 @@ class TestsController extends Controller
         }
 
         $check = Result::where('user_id', resolveAuthUser()->id)->where('module_id', $request->mod_id)->first();
-        $module = Module::findOrFail($request->mod_id);
+        $module ??= Module::findOrFail($request->mod_id);
         
         $transaction = Transaction::select('id', 'training_result', 'training_result_histories', 'user_id', 'program_id')
         ->where('program_id', $request->p_id)
@@ -371,14 +359,8 @@ class TestsController extends Controller
             }
             $hasmock = $program->hasmock;
 
-            if ($program->allow_payment_restrictions_for_completed_tests == 'yes') {
-                $transaction = getTransactionFromProgramIds($request->p_id);
-                $balance = $transaction?->balance ?? 0;
-                $currency = $transaction?->currency_symbol ?? '₦';
-
-                if ($balance > 0) {
-                    return back()->with('error', 'Please Pay your balance of ' . $currency.number_format($balance) . ' in order to access tests');
-                }
+            if ($error = programPaymentRestrictionError($program, 'completed_tests')) {
+                return back()->with('error', $error);
             }
 
             //Check if user has taken pre tests and return back if otherwise
@@ -410,6 +392,12 @@ class TestsController extends Controller
 
     public function show($id, Request $request)
     {
+        if (checkRoleHas(['Student'])) {
+            $program = Program::findOrFail($request->p_id);
+            if ($error = programPaymentRestrictionError($program, 'post_class_tests')) {
+                return back()->with('error', $error);
+            }
+        }
         $questions = Question::with('module')->where('module_id', $id)->get();
         $i = 1;
         

@@ -34,5 +34,5 @@ jobs:
             php artisan config:clear
             php artisan route:clear
             php artisan view:clear
-            php artisan db:seed --force --class=RepairParticipantTransactionIdentitiesSeeder
+            # php artisan db:seed --force --class=RepairParticipantTransactionIdentitiesSeeder
             echo "Deployment to Server completed!"

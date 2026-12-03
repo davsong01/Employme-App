@@ -523,13 +523,8 @@ class ResultController extends Controller
         $details = certificationStatusNew($transaction->training_result, $program, resolveAuthUser());
 
         // Payment restriction check
-        if ($program->allow_payment_restrictions_for_results == 'yes') {
-            $balance = $transaction?->balance ?? 0;
-            $currency = $transaction?->currency_symbol ?? '₦';
-
-            if ($balance > 0) {
-                return back()->with('error', 'Please Pay your balance of ' . $currency . number_format($balance) . ' in order to get access to view results');
-            }
+        if ($error = programPaymentRestrictionError($program, 'results')) {
+            return back()->with('error', $error);
         }
 
         if(empty($details)) {

@@ -82,18 +82,13 @@ class CertificateService
 
         // Checks
         // allow_payment_restrictions_for_results
-        if ($program->allow_payment_restrictions_for_certificates == 'yes') {
-            $userBalance = (float) $transaction->balance;
-            if ($userBalance > 0) {
-                $details = [
-                    'status' => false,
-                    'message' => 'ERR03: Certificate is not available at the moment!',
-                    'status_code' => 201,
-                    'error' => 'Please Pay your balance of ' . $transaction->currency_symbol . number_format($userBalance) . ' in order to view/download your certificate'
-                ];
-
-                return $details;
-            }
+        if ($error = programPaymentRestrictionError($program, 'certificates', (int) $certificate->user_id)) {
+            return [
+                'status' => false,
+                'message' => 'ERR03: Certificate is not available at the moment!',
+                'status_code' => 201,
+                'error' => $error,
+            ];
         }
 
         $certification_status = 'CERTIFIED';

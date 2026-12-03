@@ -72,15 +72,8 @@ class MaterialController extends Controller
             
             $useAi = getProgramModuleAvailability($program, 'materials');
 
-            if ($program->allow_payment_restrictions_for_materials == 'yes') {
-                $transaction = getTransactionFromProgramIds($request->p_id);
-                
-                $balance = $transaction?->balance ?? 0;
-                $currency = $transaction?->currency_symbol ?? '₦';
-                
-                if (($transaction?->balance ?? 0) > 0) {
-                    return back()->with('error', 'Please Pay your balance of ' . $currency.number_format($balance) . ' in order to get access to materials');
-                }
+            if ($error = programPaymentRestrictionError($program, 'materials')) {
+                return back()->with('error', $error);
             }
             
             if ($program->hasmock == 1) {
@@ -307,6 +300,12 @@ class MaterialController extends Controller
     public function getfile($filename, Request $request)
     {
         $material = Material::where('file', $filename)->where('program_id', $request->route('p_id'))->firstOrFail();
+        if (checkRoleHas(['Student'])) {
+            $program = Program::findOrFail($material->program_id);
+            if ($error = programPaymentRestrictionError($program, 'materials')) {
+                return back()->with('error', $error);
+            }
+        }
         if (! checkRoleHas(['Admin']) && ! in_array((int) $material->program_id, $this->allowedProgramIds(), true)) {
             abort(403);
         }

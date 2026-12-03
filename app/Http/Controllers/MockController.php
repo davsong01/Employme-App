@@ -190,29 +190,8 @@ class MockController extends Controller
                 // 20250
             ];
 
-            if ($program->allow_payment_restrictions_for_pre_class_tests === 'yes') {
-                $payment = getTransactionFromProgramIds($programId);
-                $balance = $payment?->balance ?? 0;
-                $currency = $payment?->currency_symbol ?? '₦';
-                
-                $specialCandidates = [
-                    // 20250
-                ];
-
-                if (
-                    $payment &&
-                    $balance > 0 &&
-                    !in_array($payment->user_id, $specialCandidates)
-                ) {
-                    return back()->with(
-                        'error',
-                        'Please Pay your balance of ' .
-                            ($currency ?? '') .
-                            number_format($balance) .
-                            ' in order to access this resource'
-                    );
-                }
-                
+            if ($error = programPaymentRestrictionError($program, 'pre_class_tests')) {
+                return back()->with('error', $error);
             }
 
             $modules = Module::with('questions')
@@ -480,6 +459,14 @@ class MockController extends Controller
     public function store(Request $request)
     {
         $program = Program::find($request->p_id);
+        if (checkRoleHas(['Student'])) {
+            $module = Module::findOrFail($request->mod_id);
+            abort_unless((int) $module->program_id === (int) $request->p_id, 404);
+            $program = $module->program;
+            if ($error = programPaymentRestrictionError($program, 'pre_class_tests')) {
+                return back()->with('error', $error);
+            }
+        }
 
         $class_test_details = $request->except(['_token', 'mod_id', 'id', 'prefix__']);
 
@@ -505,7 +492,7 @@ class MockController extends Controller
             return back()->with('error', 'You have already taken this test, Please click "Pre Class Tests" on the left navigation bar to take an available test!');
         };
 
-        $module = Module::findOrFail($request->mod_id);
+        $module ??= Module::findOrFail($request->mod_id);
 
         $questions = $module->questions->toarray();
         $no_of_questions = count($questions);
@@ -556,6 +543,12 @@ class MockController extends Controller
 
     public function show($id, Request $request)
     {
+        if (checkRoleHas(['Student'])) {
+            $program = Program::findOrFail($request->p_id);
+            if ($error = programPaymentRestrictionError($program, 'pre_class_tests')) {
+                return back()->with('error', $error);
+            }
+        }
         $questions = Question::with('module')->where('module_id', $id)->get();
         $i = 1;
         //check if registered module

@@ -106,14 +106,7 @@ Route::middleware(['web.access'])->group(function () {
         return $realpath;
     });
 
-    Route::get('download-certificate/{filename}', function ($filename) {
-        $realpath = base_path() . '/uploads' . '/certificates/' . $filename;
-        
-        if (!file_exists($realpath)) {
-            abort(404, 'File not found.');
-        }
-        return response()->download($realpath);
-    });
+    Route::get('download-certificate/{filename}', [CertificateController::class, 'download']);
     
     Route::get('uploads/{filename}', function ($filename) {
         $decodedFilename = base64_decode($filename);

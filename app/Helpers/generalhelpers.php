@@ -1105,6 +1105,49 @@ if (!function_exists('getTransactionFromProgramIds')) {
     }
 }
 
+if (!function_exists('programPaymentRestrictionError')) {
+    /** Return the payment restriction message when a restricted program feature is unavailable. */
+    function programPaymentRestrictionError(Program $program, string $feature, ?int $user_id = null): ?string
+    {
+        $settings = [
+            'materials' => 'allow_payment_restrictions_for_materials',
+            'pre_class_tests' => 'allow_payment_restrictions_for_pre_class_tests',
+            'post_class_tests' => 'allow_payment_restrictions_for_post_class_tests',
+            'completed_tests' => 'allow_payment_restrictions_for_completed_tests',
+            'results' => 'allow_payment_restrictions_for_results',
+            'certificates' => 'allow_payment_restrictions_for_certificates',
+        ];
+
+        $setting = $settings[$feature] ?? null;
+        if (! $setting || $program->{$setting} !== 'yes') {
+            return null;
+        }
+
+        $payment = getTransactionFromProgramIds((int) $program->id, $user_id);
+        if (! $payment) {
+            return 'Payment record not found for this training. Please contact support.';
+        }
+
+        $balance = (float) ($payment?->balance ?? 0);
+        if ($balance <= 0) {
+            return null;
+        }
+
+        $currency = $payment?->currency_symbol ?? '₦';
+        $amount = number_format($balance);
+        $purpose = [
+            'materials' => 'get access to materials',
+            'pre_class_tests' => 'access pre class tests',
+            'post_class_tests' => 'get access to tests',
+            'completed_tests' => 'access tests',
+            'results' => 'get access to view results',
+            'certificates' => 'view/download your certificate',
+        ][$feature];
+
+        return 'Please Pay your balance of ' . $currency . $amount . ' in order to ' . $purpose;
+    }
+}
+
 if (!function_exists('paginationIndex')) {
     function paginationIndex($paginator, $loop)
     {
