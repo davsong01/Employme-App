@@ -61,7 +61,7 @@ Route::middleware(['web.access'])->group(function () {
     Route::post('reset-password', [ResetPasswordController::class, 'processResetPassword'])->name('password.reset.process');
     
     Route::get('/register', function () {
-        abort(403, 'Registration is disabled, please purchase a course first.');
+        abort(403, 'Registration is unavailable. Please purchase a course first.');
     });
     // Guest users
     Route::middleware(['template'])->group(function () {

@@ -23,7 +23,7 @@ class WebAccessMiddleware
         $webAccess = $setting->web_access;
 
         if($webAccess == 'disabled'){
-            return abort(403);
+            return abort(403, 'The portal is temporarily unavailable while scheduled maintenance is in progress. Please check back soon.');
         }
         
         return $next($request);

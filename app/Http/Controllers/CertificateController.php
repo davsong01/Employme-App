@@ -36,7 +36,7 @@ class CertificateController extends Controller
         if (! (auth()->check() && checkRoleHas(['Admin']))) {
             $program = Program::findOrFail($certificate->program_id);
             if ($error = programPaymentRestrictionError($program, 'certificates', (int) $certificate->user_id)) {
-                return response($error, 403);
+                abort(403, $error);
             }
         }
 

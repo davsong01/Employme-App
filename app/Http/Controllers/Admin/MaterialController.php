@@ -306,8 +306,13 @@ class MaterialController extends Controller
                 return back()->with('error', $error);
             }
         }
-        if (! checkRoleHas(['Admin']) && ! in_array((int) $material->program_id, $this->allowedProgramIds(), true)) {
-            abort(403);
+        // ProgramCheck verifies student enrollment, and the balance restriction
+        // above handles student payment access. allowedProgramIds() represents
+        // facilitator assignments, so only apply it to staff roles here.
+        if (checkRoleHas(['Facilitator', 'Grader']) && ! in_array((int) $material->program_id, $this->allowedProgramIds(), true)) {
+            return redirect()
+                ->route('participants.materials.index', ['p_id' => $material->program_id])
+                ->with('error', 'You do not have access to study materials for this training.');
         }
         abort_if($material->type === 'video', 404);
         $decoded = base64_decode($filename, true);

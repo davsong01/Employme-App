@@ -23,7 +23,7 @@ class AdminAccessMiddleware
         });
         $webAccess = $setting->admin_access;
         if ($webAccess == 'disabled') {
-            return abort(403);
+            return abort(403, 'Admin access is temporarily disabled. Please contact support if you need assistance.');
         }
         
         if (!in_array(request()->route()->getName(), ['admin.login.post', 'admin.login']) && !auth()->guard('admin')->check()) {
