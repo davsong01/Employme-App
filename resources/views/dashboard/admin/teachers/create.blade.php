@@ -34,7 +34,7 @@
                             });
                         @endphp
                         
-                        @include('dashboard.admin.teachers.partials.menu-permission-fields', ['menuPermissions' => app('app\\Http\\Controllers\\Controller')->adminMenus(), 'selectedMenuPermissions' => (array) old('menu_permissions', [])])
+                        @include('dashboard.admin.teachers.partials.menu-permission-fields', ['menuPermissions' => adminMenuTree(), 'selectedMenuPermissions' => (array) old('menu_permissions', [])])
                         @include('dashboard.admin.teachers.partials.training-fields', ['programs' => $programs, 'trainingRows' => $trainingRows])
                         {{ csrf_field() }}
                         <div class="teacher-submit-bar">

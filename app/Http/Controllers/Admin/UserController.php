@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use DB;
 use PDF;
-use App\Mail\Email;
 use App\Models\User;
 use App\Models\Group;
 use App\Models\Coupon;
@@ -14,22 +13,18 @@ use App\Models\Result;
 use App\Models\Program;
 use App\Models\Location;
 use App\Models\Settings;
-use App\Mail\Welcomemail;
 use App\Models\Transaction;
 use App\Models\UpdateMails;
 use App\Exports\UsersExport;
-use App\Imports\UsersImport;
 use Illuminate\Http\Request;
 use App\Models\PaymentThread;
 use App\Services\ExcelService;
 use Illuminate\Support\Carbon;
 use App\Models\TempTransaction;
-use App\Services\CouponService;
 use App\Services\PaymentService;
 use App\Models\FacilitatorTraining;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Mail;
 use Maatwebsite\Excel\Facades\Excel;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -561,31 +556,12 @@ class UserController extends Controller
 
     public function saveredotest(Request $request)
     {
-        // $user = User::find($request->user_id);
-        $result = Result::whereUserId($request->user_id)->first();
-
-        $result->startRedoStatus();
-
-        return redirect(route('users.index'))->with('message', 'Update Successful');
+        abort(409, 'Use the individual assessment resit controls to record an expiry, approver and reason.');
     }
 
     public function stopredotest($user_id, $result_id)
     {
-        if (checkRoleHas(['Admin']) || in_array(22, Auth::user()->Permissions())) {
-            $result = Result::whereId($result_id)->first();
-    
-            // if(is_null($result->certification_test_details)){
-            //     return back()->with('error', 'User has not written certification test');
-            // }
-
-            User::whereId($user_id)->update(['redotest' => 0]);
-            
-            return back()->with('message', 'Update Successful');
-
-        }else{
-            return back()->with('error', 'You are not allowed to access this resource');
-
-        }
+        abort(409, 'Revoke the specific resit authorization from Assessment Details / History.');
     }
 
     public function create()
@@ -623,7 +599,7 @@ class UserController extends Controller
         $programAbbr = $details->p_abbr;
         $bookingForm = $details->booking_form;
         $programEarlyBird = $details->e_amount;
-        $invoice_id = $this->getReference('SYS-ADMIN');
+        $invoice_id = PaymentService::getReference('SYS-ADMIN');
 
         if ($request['amount'] > $programFee) {
             return back()->with('warning', 'Student cannot pay more than program fee');
@@ -1066,6 +1042,10 @@ class UserController extends Controller
         $data = $request->content;
         $subject = $request->subject;
         $name = resolveAuthUser()->name;
+        $emailService = app(\App\Services\Emails\EmailService::class);
+        $failedEmails = [];
+        $recipients = [];
+        $program = 'Selected Recipients';
 
         if ($request->has('bulkrecipients') && $request->program == NULL && $request->type == 'bulkrecipients') {
             $recipients = preg_replace('#\s+#', ',', trim($request->bulkrecipients));
@@ -1081,10 +1061,9 @@ class UserController extends Controller
                 $details['type'] = 'bulk';
                 $details['email'] = $recipient;
 
-                $this->sendGenericEmail($details);
-
-                // $this->sendWelcomeMail($details);
-                // Mail::to($recipient)->send(new Email($data, $name, $subject));       
+                if (!$emailService->sendEmail($details)) {
+                    $failedEmails[] = $recipient;
+                }
             }
         }
 
@@ -1092,11 +1071,15 @@ class UserController extends Controller
             $recipients = $request->selectedemail;
             $program = 'Selected Recipients';
 
-            try {
-                //code...
-                Mail::to(Settings::select('OFFICIAL_EMAIL')->first()->value('OFFICIAL_EMAIL'))->send(new Email($data, $name, $subject));
-            } catch (\Throwable $th) {
-                //throw $th;
+            $officialEmail = Settings::value('OFFICIAL_EMAIL');
+            if ($officialEmail && !$emailService->sendEmail([
+                'type' => 'bulk',
+                'recipient' => $officialEmail,
+                'content' => $data,
+                'name' => $name,
+                'subject' => $subject,
+            ])) {
+                $failedEmails[] = $officialEmail;
             }
 
             $details['subject'] = $request->subject;
@@ -1105,9 +1088,11 @@ class UserController extends Controller
 
             foreach ($recipients as $recipient) {
                 $name = User::whereEmail($recipient)->value('name');
-
-                $this->sendGenericEmail($details);
-                // Mail::to($recipient)->send(new Email($data, $name, $subject));       
+                $details['name'] = $name ?? 'Participant';
+                $details['email'] = $recipient;
+                if (!$emailService->sendEmail($details)) {
+                    $failedEmails[] = $recipient;
+                }
             }
         }
 
@@ -1117,14 +1102,6 @@ class UserController extends Controller
 
             $program = Program::where('id', $request->program)->value('p_name');
 
-            $email = Settings::first()->value('OFFICIAL_EMAIL');
-
-            try {
-                // Mail::to($email)->send(new Email($data, $name, $subject));
-                //code...
-            } catch (\Throwable $th) {
-                //throw $th;
-            }
             $details['subject'] = $request->subject;
             $details['content'] = $request->content;
             $details['type'] = 'bulk';
@@ -1134,33 +1111,27 @@ class UserController extends Controller
                 $recipient->email = User::whereId($recipient->user_id)->value('email');
                 $details['name'] = $name;
                 $details['email'] = $recipient->email;
-                $this->sendGenericEmail($details);
-                // Mail::to($recipient->email)->send(new Email($data, $name, $subject));       
+                if (!$emailService->sendEmail($details)) {
+                    $failedEmails[] = $recipient->email;
+                }
             }
         }
 
-        if (count(Mail::failures()) > 0) {
-            $error = array('The following emails were not sent:');
-
-            foreach (Mail::failures() as $email_address) {
-                $error = array_push($error,  -$email_address);
-            }
-            //return view with error
-            return back()->with('error', $error);
-        } else {
-            $message =  "All " . count($recipients) . " emails were successfully sent!";
-
-            UpdateMails::create([
-                'sender' => Auth::user()->name,
-                'program' => $program,
-                'subject' => $request->subject,
-                'content' => $request->content,
-                'noofemails' => count($recipients),
-            ]);
-
-            //return view with success
-            return back()->with('message', $message);
+        if ($failedEmails) {
+            return back()->with('error', 'The following emails were not sent: ' . implode(', ', array_unique($failedEmails)));
         }
+
+        $message = "All " . count($recipients) . " emails were successfully sent!";
+
+        UpdateMails::create([
+            'sender' => Auth::user()->name,
+            'program' => $program,
+            'subject' => $request->subject,
+            'content' => $request->content,
+            'noofemails' => count($recipients),
+        ]);
+
+        return back()->with('message', $message);
     }
 
     public function export()

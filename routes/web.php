@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\PaymentModeController;
 use App\Http\Controllers\Admin\ResultController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AI\AIController;
+use App\Http\Controllers\AssessmentCronController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\CertificateController;
@@ -25,6 +26,7 @@ use App\Models\Transaction;
 use Illuminate\Support\Facades\File;
 
 Route::get('cron/run-utility-tasks', [UtilityTaskController::class, 'runTool']); // Certificate generation
+Route::get('cron/process-assessment-attempts', [AssessmentCronController::class, 'processAttempts']);
 Route::get('cron/send-error-notification', [UtilityTaskController::class, 'sendErrorNotification']);
 
 Route:: get('cron/resolve-training-result', [UtilityTaskController::class, 'resolveTrainingResult']);
@@ -136,14 +138,29 @@ Route::middleware(['web.access'])->group(function () {
         
         Route::get('ai-ask', [AIController::class, 'ask'])->name('ai.ask');
 
+        Route::get('assessment-gradebook', [\App\Http\Controllers\AssessmentGradebookController::class, 'index'])->name('assessment.gradebook');
+        Route::get('assessment-marking/{program}/{participant}', [\App\Http\Controllers\AssessmentRecordController::class, 'marking'])->whereNumber('program')->whereNumber('participant')->name('assessment.marking');
+        Route::post('assessment-marking/{program}/{participant}', [\App\Http\Controllers\AssessmentRecordController::class, 'saveMarking'])->whereNumber('program')->whereNumber('participant')->name('assessment.marking.save');
+        Route::post('assessment-records/{program}/{participant}/{assessmentKey}/resits', [\App\Http\Controllers\AssessmentRecordController::class, 'authorizeResit'])->whereNumber('program')->whereNumber('participant')->name('assessment.resits.authorize');
+        Route::post('assessment-records/{program}/{participant}/resits', [\App\Http\Controllers\AssessmentRecordController::class, 'authorizeResits'])->whereNumber('program')->whereNumber('participant')->name('assessment.resits.bulk-authorize');
+        Route::post('assessment-records/{program}/{participant}/resits/revoke', [\App\Http\Controllers\AssessmentRecordController::class, 'revokeResits'])->whereNumber('program')->whereNumber('participant')->name('assessment.resits.bulk-revoke');
+        Route::post('assessment-records/{program}/{participant}/{assessmentKey}/resits/{grant}/revoke', [\App\Http\Controllers\AssessmentRecordController::class, 'revokeResit'])->whereNumber('program')->whereNumber('participant')->whereNumber('grant')->name('assessment.resits.revoke');
+        Route::post('assessment-records/{program}/{participant}/{assessmentKey}/score-selection', [\App\Http\Controllers\AssessmentRecordController::class, 'selectScore'])->whereNumber('program')->whereNumber('participant')->name('assessment.outcomes.select');
+        Route::post('assessment-records/{program}/{participant}/{assessmentKey}/grade', [\App\Http\Controllers\AssessmentRecordController::class, 'grade'])->whereNumber('program')->whereNumber('participant')->name('assessment.records.grade');
+        Route::get('assessment-records/{program}/{participant}', [\App\Http\Controllers\AssessmentRecordController::class, 'index'])->whereNumber('program')->whereNumber('participant')->name('assessment.records.index');
+        Route::get('assessment-records/{program}/{participant}/{assessmentKey}', [\App\Http\Controllers\AssessmentRecordController::class, 'show'])->whereNumber('program')->whereNumber('participant')->name('assessment.records.show');
         Route::get('/dashboard', [HomeController::class, 'index'])->name('home');
         Route::post('/pay-with-account/{type}', [paymentController::class, 'payFromAccount'])->name('account.pay');
         Route::get('/home', [HomeController::class, 'index'])->name('home2');
+        Route::post('assessment-start/{module}/{phase}', [\App\Http\Controllers\ParticipantAssessmentController::class, 'start'])->where('phase', 'pre|post')->whereNumber('module')->name('participant.attempt.start');
+        Route::get('assessment-attempts/{attempt}', [\App\Http\Controllers\ParticipantAssessmentController::class, 'show'])->whereNumber('attempt')->name('participant.attempt.show');
+        Route::post('assessment-attempts/{attempt}/answers', [\App\Http\Controllers\ParticipantAssessmentController::class, 'save'])->whereNumber('attempt')->name('participant.attempt.save');
+        Route::post('assessment-attempts/{attempt}/submit', [\App\Http\Controllers\ParticipantAssessmentController::class, 'submit'])->whereNumber('attempt')->name('participant.attempt.submit');
+        Route::post('assessment-attempts/{attempt}/expire', [\App\Http\Controllers\ParticipantAssessmentController::class, 'expire'])->whereNumber('attempt')->name('participant.attempt.expire');
         Route::get('tests', [TestsController::class, 'index'])->middleware(['programCheck'])->name('participants.tests.index');
 
         Route::get('tests/{test}', [TestsController::class, 'show'])->middleware(['programCheck'])->name('participants.tests.show');
         Route::post('tests', [TestsController::class, 'store'])->middleware(['programCheck'])->name('participants.tests.store');
-        Route::get('tests/{test}', [TestsController::class, 'show'])->middleware(['programCheck'])->name('participants.tests.show');
 
         Route::get('mocks', [MockController::class, 'index'])->middleware(['programCheck'])->name('participants.mocks.index');
         Route::get('mocks/{mock}', [MockController::class, 'show'])->middleware(['programCheck'])->name('participants.mocks.show');

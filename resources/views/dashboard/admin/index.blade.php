@@ -2,7 +2,7 @@
     $user =  resolveAuthUser();
     $menus = $user->permissions();            
     $role = $user->role();
-    $allmenus = app('app\Http\Controllers\Controller')->adminMenus('menu');
+    $allmenus = adminMenuTree('menu');
 ?>
 @extends('dashboard.layouts.main')
 @section('css')

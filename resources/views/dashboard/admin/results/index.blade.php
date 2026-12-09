@@ -529,6 +529,8 @@
                                         @endif
                                     <br>
                                     <div class="button-container">
+                                        <a class="btn btn-outline-primary btn-sm" href="{{ route(request()->is('admin/*') ? 'admin.assessment.records.index' : 'assessment.records.index', ['program' => $user->program_id, 'participant' => $user->user_id, 'p_id' => $user->program_id]) }}">Assessment Details / History</a>
+
                                         @if($page == 'mocks')
                                             @if($user->result_id)
                                                 <div class="btn-group">
@@ -555,44 +557,7 @@
                                                 N/A
                                             @endif
                                         @else 
-                                            @php
-                                                $canManageResults = $permissions['results.add'] || $permissions['results.destroy'] || $permissions['stopredotest'];
-                                                $certifiableTests = $user->results->whereNotNull('certification_test_details')->first();
-                                            @endphp
-
-                                            @if($canManageResults)
-                                                
-                                                @if (!empty($user->training_result))
-
-                                                    @if (!empty($certifiableTests))
-                                                        @if ($permissions['results.add'])
-                                                            <a href="javascript:void(0)"
-                                                            class="btn btn-info btn-sm open-result-modal"
-                                                            data-bs-toggle="tooltip" data-placement="top"
-                                                            title="Update Test Scores:"
-                                                            data-id="{{ $user->id }}"
-                                                            data-r_id="{{ $certifiableTests->id }}"
-                                                            data-uid="{{ $user->user_id }}"
-                                                            data-pid="{{ $user->program_id }}"
-                                                            data-p_id="{{ $user->program_id }}">
-                                                                <i class="fa fa-edit"></i> View/Update
-                                                            </a>
-                                                        @endif
-
-                                                    @else
-                                                        <button class="btn btn-danger btn-sm w-100 mb-3" disabled>
-                                                            Certification Test Not Taken!
-                                                        </button>
-                                                    @endif
-
-                                                @else
-                                                    <button class="btn btn-danger btn-sm w-100 mb-3" disabled>
-                                                        No Test Taken!
-                                                    </button>
-                                                @endif
-
-                                            @endif
-
+                                            <a class="btn btn-primary btn-sm" href="{{ route(request()->is('admin/*') ? 'admin.assessment.records.index' : 'assessment.records.index', ['program' => $user->program_id, 'participant' => $user->user_id, 'p_id' => $user->program_id]) }}">View / Mark assessments</a>
                                         @endif
 
                                         @if($menuPermissions['impersonate'])

@@ -37,7 +37,7 @@ class CompanyUserController extends Controller
     {
         if(checkRoleHas(['Admin'])) {
             $programs = Program::where('id', '<>', 1)->orderby('created_at', 'DESC')->get();
-            $menus = app('app\Http\Controllers\Controller')->companyMenus();
+            $menus = config('company.menus', []);
 
             $menuStructure = [];
             foreach ($menus as $menu) {
@@ -100,7 +100,7 @@ class CompanyUserController extends Controller
 
     public function edit(CompanyUser $companyuser){
         $programs = Program::where('id', '<>', 1)->orderby('created_at', 'DESC')->get();
-        $menus = app('app\Http\Controllers\Controller')->companyMenus();
+        $menus = config('company.menus', []);
 
         $menuStructure = [];
         foreach ($menus as $menu) {

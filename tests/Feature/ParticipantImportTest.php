@@ -44,6 +44,9 @@ class ParticipantImportTest extends TestCase
             $table->unsignedBigInteger('program_id');
             $table->unsignedBigInteger('user_id');
             $table->string('transid')->nullable();
+            foreach (['invoice_id', 'amount', 'balance', 'paymentStatus', 'paymenttype', 't_type', 't_location', 'training_mode', 'facilitator_id', 'currency', 'currency_symbol', 'payment_mode', 'preferred_timing', 'coupon_id', 'coupon_amount', 'coupon_code'] as $column) {
+                $table->text($column)->nullable();
+            }
             $table->timestamps();
         });
 
@@ -95,7 +98,7 @@ class ParticipantImportTest extends TestCase
         ]);
 
         $response->assertRedirect('/admin/import');
-        $response->assertSessionHas('message', fn (string $message): bool => str_contains($message, '2 participants processed (1 newly enrolled, 1 already enrolled); 0 failed.'));
+        $response->assertSessionHas('message', fn (string $message): bool => str_contains($message, '2 unique participants processed (1 new accounts, 1 newly enrolled, 1 already enrolled); 0 failed.'));
         $response->assertSessionMissing('error');
 
         $this->assertDatabaseHas('program_user', ['program_id' => $program->id, 'user_id' => User::where('email', 'new@example.com')->value('id')]);
@@ -117,7 +120,7 @@ class ParticipantImportTest extends TestCase
         ]);
 
         $response->assertRedirect('/admin/import');
-        $response->assertSessionHas('message', fn (string $message): bool => str_contains($message, '1 participant processed (0 newly enrolled, 1 already enrolled); 0 failed.'));
+        $response->assertSessionHas('message', fn (string $message): bool => str_contains($message, '1 unique participant processed (0 new accounts, 0 newly enrolled, 1 already enrolled); 0 failed.'));
         $response->assertSessionMissing('error');
 
         $this->assertDatabaseCount('temp_transactions', 0);
@@ -138,7 +141,7 @@ class ParticipantImportTest extends TestCase
         ]);
 
         $response->assertRedirect('/admin/import');
-        $response->assertSessionHas('message', fn (string $message): bool => str_contains($message, '1 participant processed (1 newly enrolled, 0 already enrolled); 0 failed.'));
+        $response->assertSessionHas('message', fn (string $message): bool => str_contains($message, '1 unique participant processed (0 new accounts, 1 newly enrolled, 0 already enrolled); 0 failed.'));
 
         $this->assertDatabaseHas('program_user', ['program_id' => $program->id, 'user_id' => $existingUser->id]);
         $this->assertSame(0, DB::transactionLevel());
@@ -159,8 +162,8 @@ class ParticipantImportTest extends TestCase
         ]);
 
         $response->assertRedirect('/admin/import');
-        $response->assertSessionHas('message', fn (string $message): bool => str_contains($message, '1 participant processed (1 newly enrolled, 0 already enrolled); 1 failed.'));
-        $response->assertSessionHas('error', fn (string $message): bool => str_contains($message, 'fail@example.com'));
+        $response->assertSessionHas('message', fn (string $message): bool => str_contains($message, '1 unique participant processed (1 new accounts, 1 newly enrolled, 0 already enrolled); 1 failed.'));
+        $response->assertSessionHas('import_failures', fn (array $failures): bool => str_contains(implode('; ', $failures), 'fail@example.com'));
 
         $this->assertDatabaseMissing('users', ['email' => 'fail@example.com']);
         $this->assertDatabaseHas('program_user', ['program_id' => $program->id, 'user_id' => User::where('email', 'new@example.com')->value('id')]);
@@ -183,8 +186,8 @@ class ParticipantImportTest extends TestCase
         ]);
 
         $response->assertRedirect('/admin/import');
-        $response->assertSessionHas('message', fn (string $message): bool => str_contains($message, '1 participant processed (1 newly enrolled, 0 already enrolled); 1 failed.'));
-        $response->assertSessionHas('error', fn (string $message): bool => str_contains($message, 'existing@example.com'));
+        $response->assertSessionHas('message', fn (string $message): bool => str_contains($message, '1 unique participant processed (1 new accounts, 1 newly enrolled, 0 already enrolled); 1 failed.'));
+        $response->assertSessionHas('import_failures', fn (array $failures): bool => str_contains(implode('; ', $failures), 'existing@example.com'));
 
         $this->assertDatabaseMissing('program_user', ['program_id' => $program->id, 'user_id' => $existingUser->id]);
         $this->assertDatabaseHas('program_user', ['program_id' => $program->id, 'user_id' => User::where('email', 'new@example.com')->value('id')]);

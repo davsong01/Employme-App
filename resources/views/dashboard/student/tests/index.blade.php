@@ -108,6 +108,37 @@
         letter-spacing: .02em;
     }
 
+    .cbt-page .resit-deadline {
+        background: #fff4df;
+        border: 2px solid #e99a16;
+        border-left-width: 7px;
+        border-radius: 12px;
+        color: #633b00;
+        padding: .8rem 1rem;
+        margin-bottom: 1rem;
+    }
+
+    .cbt-page .resit-deadline.is-expired {
+        background: #fff0f0;
+        border-color: #c62828;
+        color: #842029;
+    }
+
+    .cbt-page .resit-deadline-title {
+        display: block;
+        font-size: .78rem;
+        font-weight: 800;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+    }
+
+    .cbt-page .resit-deadline-countdown {
+        display: block;
+        font-size: 1.05rem;
+        font-weight: 800;
+        margin-top: .15rem;
+    }
+
     .cbt-page .test-footer {
         margin-top: auto;
     }
@@ -124,6 +155,23 @@
         background: #f8fafc;
         padding: 1.5rem;
     }
+
+    .cbt-page .attempt-time-left {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .75rem;
+        margin: 0 0 1rem;
+        padding: .7rem .85rem;
+        border: 1px solid #dbe7f8;
+        border-radius: 12px;
+        background: #f3f7ff;
+        color: #334155;
+        font-size: .88rem;
+    }
+    .cbt-page .attempt-time-left strong { color:#2147b2; font-variant-numeric:tabular-nums; font-size:1rem; }
+    .cbt-page .attempt-time-left.is-expired { border-color:#fed7aa; background:#fff7ed; }
+    .cbt-page .attempt-time-left.is-expired strong { color:#9a3412; }
 </style>
 @endsection
 
@@ -135,7 +183,7 @@
         $expiryPassed = !empty($module->expiry) && \Carbon\Carbon::parse($module->expiry)->isPast();
 
         return (
-            ($module->completed == 0) ||
+            ($module->completed == 0 || $module->in_progress) ||
             ($module->redo == 1 && (empty($module->expiry) || !$expiryPassed))
         );
     })->count();
@@ -147,12 +195,15 @@
             <div class="col-lg-8">
                 <span class="eyebrow mb-3">
                     <i class="fa fa-bolt"></i>
-                    Computer Based Testing
+                    POST-TESTS · AFTER TRAINING
                 </span>
-                <h3 class="mb-3">My Tests</h3>
+                <h3 class="mb-3">Post-class tests</h3>
                 <p class="mb-4 text-white-50">
-                    Track your available tests, understand the timing, and launch your assessment from a cleaner CBT-style dashboard.
+                    Take these after your classes. They are separate from pre-tests, which are taken before training.
                 </p>
+                @if($program->hasmock)
+                <a class="btn btn-outline-light btn-sm mb-3" href="{{ route('participants.mocks.index', ['p_id' => $program->id]) }}"><i class="fa fa-arrow-left me-1"></i>Go to pre-class tests</a>
+                @endif
                 <div class="meta-grid">
                     <div class="meta-card p-3">
                         <div class="meta-label">Available</div>
@@ -175,6 +226,7 @@
                         <strong>Test Rules</strong>
                     </div>
                     <ul class="instruction-list mb-0 ps-3">
+                        <li>These are post-tests. Take them after the classes; required pre-tests must be completed first.</li>
                         <li>Each test is timed and auto-submits when the timer expires.</li>
                         <li>Certification tests are open-ended.</li>
                         <li>Class tests are multiple choice.</li>
@@ -189,8 +241,8 @@
 
     @if($modules->isEmpty())
         <div class="empty-state text-center">
-            <h5 class="mb-2">No tests are available yet</h5>
-            <p class="text-muted mb-0">Please check back later. New tests will appear here automatically when they are published.</p>
+            <h5 class="mb-2">No post-class tests are available yet</h5>
+            <p class="text-muted mb-0">This area is for assessments taken after your classes. New post-tests appear here when they are available.</p>
         </div>
     @else
         <div class="row g-4">
@@ -198,7 +250,7 @@
                 @php
                     $expiryPassed = !empty($module->expiry) && \Carbon\Carbon::parse($module->expiry)->isPast();
                     $canStart = (
-                        ($module->completed == 0) ||
+                        ($module->completed == 0 || $module->in_progress) ||
                         ($module->redo == 1 && (empty($module->expiry) || !$expiryPassed))
                     );
                 @endphp
@@ -209,9 +261,7 @@
                                 <div class="test-icon">
                                     <i class="fa fa-list-alt fa-lg"></i>
                                 </div>
-                                @if($module->redo == 1)
-                                    <span class="badge bg-danger">Retake</span>
-                                @endif
+                                <span class="badge bg-primary">POST-TEST</span>
                             </div>
 
                             <div class="mb-3">
@@ -231,26 +281,40 @@
                                 @endif
                             </div>
 
+                            @if($program->hasresult && ($module->completed || $module->in_progress))
+                            <a class="btn btn-outline-primary btn-sm mb-3" href="{{ route('assessment.records.show', ['program' => $program->id, 'participant' => resolveAuthUser()->id, 'assessmentKey' => 'post-module-'.$module->id, 'p_id' => $program->id]) }}">Details / History</a>
+                            @endif
+
                             @if($module->redo == 1 && !empty($module->expiry))
-                                <div class="small mb-3 {{ $expiryPassed ? 'text-danger' : 'text-muted' }}">
-                                    Retake expiry:
-                                    {{ \Carbon\Carbon::parse($module->expiry)->format('d M Y, h:i A') }}
+                                <div class="resit-deadline {{ $expiryPassed ? 'is-expired' : '' }}" @if(!$expiryPassed) data-resit-deadline-box @endif>
+                                    <span class="resit-deadline-title">{{ $expiryPassed ? 'Retake window expired' : 'Retake deadline — do not miss it' }}</span>
+                                    <span class="d-block fw-bold">{{ \Carbon\Carbon::parse($module->expiry)->format('d M Y, h:i A') }}</span>
+                                    @unless($expiryPassed)
+                                        <span class="resit-deadline-countdown" role="timer" data-resit-countdown="{{ \Carbon\Carbon::parse($module->expiry)->timestamp }}">Calculating time left…</span>
+                                    @endunless
                                 </div>
                             @endif
 
                             <div class="test-footer mt-auto">
                                 @if($canStart)
+                                    @if($module->in_progress)
+                                    <div class="attempt-time-left {{ $module->time_left_seconds === 0 ? 'is-expired' : '' }}">
+                                        <span><i class="fa fa-clock me-1" aria-hidden="true"></i>Time left</span>
+                                        @if($module->time_left_seconds === null)<strong>No time limit</strong>
+                                        @else<strong class="cbt-attempt-countdown" data-seconds="{{ $module->time_left_seconds }}" data-expire-url="{{ route('participant.attempt.expire', ['attempt' => $module->active_attempt_id]) }}">{{ $module->time_left_seconds > 0 ? gmdate('H:i:s', $module->time_left_seconds) : 'Submitting saved answers…' }}</strong>@endif
+                                    </div>
+                                    @endif
                                     <a href="{{ route('participants.tests.show', ['test' => $module->id, 'p_id' => $program->id]) }}"
                                        class="btn btn-primary test-button w-100"
-                                       onclick="return confirm('Have you read the instructions above?');">
+>
                                         <i class="fa fa-play me-1"></i>
-                                        {{ $module->redo == 1 ? 'Continue Retake' : 'Start Test' }}
+                                        {{ $module->in_progress ? 'Continue Post-test' : ($module->redo == 1 ? 'Start Post-test resit' : 'Start Post-test') }}
                                     </a>
                                 @else
                                     <a href="{{ route('tests.results', ['p_id' => $program->id]) }}"
                                        class="btn btn-success test-button w-100">
                                         <i class="fa fa-check me-1"></i>
-                                        Test Completed, View Details
+                                        Post-test completed
                                     </a>
                                 @endif
                             </div>
@@ -261,4 +325,61 @@
         </div>
     @endif
 </div>
+<script>
+document.querySelectorAll('.cbt-attempt-countdown').forEach(clock => {
+    let seconds = Number(clock.dataset.seconds);
+    const box = clock.closest('.attempt-time-left');
+    let submitting = false;
+    const submitExpired = async () => {
+        if (submitting) return;
+        submitting = true;
+        clock.textContent = 'Submitting saved answers…';
+        try {
+            const response = await fetch(clock.dataset.expireUrl, {method:'POST', credentials:'same-origin', headers:{'Accept':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]')?.content || ''}});
+            const body = await response.json().catch(() => ({}));
+            if (!response.ok || !body.submitted || !body.receipt_url) throw new Error(body.message || 'Submission is still pending.');
+            window.location.assign(body.receipt_url);
+        } catch (error) {
+            clock.textContent = 'Submission pending · retrying';
+            submitting = false;
+            window.setTimeout(submitExpired, 5000);
+        }
+    };
+    const render = () => {
+        if (seconds <= 0) {
+            box.classList.add('is-expired');
+            submitExpired();
+            return;
+        }
+        const h = Math.floor(seconds / 3600), m = Math.floor(seconds % 3600 / 60), s = seconds % 60;
+        clock.textContent = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        seconds--;
+        window.setTimeout(render, 1000);
+    };
+    render();
+});
+
+const renderResitDeadlines = () => document.querySelectorAll('[data-resit-countdown]').forEach(clock => {
+    if (clock.dataset.resitReady === '1') return;
+    clock.dataset.resitReady = '1';
+    const deadline = Number(clock.dataset.resitCountdown) * 1000;
+    const render = () => {
+        const seconds = Math.max(0, Math.floor((deadline - Date.now()) / 1000));
+        if (seconds <= 0) {
+            clock.textContent = 'Expired';
+            clock.closest('[data-resit-deadline-box]')?.classList.add('is-expired');
+            return;
+        }
+        const days = Math.floor(seconds / 86400);
+        const hours = Math.floor(seconds % 86400 / 3600);
+        const minutes = Math.floor(seconds % 3600 / 60);
+        const remainder = seconds % 60;
+        const duration = `${days ? `${days}d ` : ''}${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`;
+        clock.textContent = `Time remaining: ${duration}`;
+        window.setTimeout(render, 1000);
+    };
+    render();
+});
+renderResitDeadlines();
+</script>
 @endsection

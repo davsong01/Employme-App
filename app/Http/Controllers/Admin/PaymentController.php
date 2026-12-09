@@ -11,7 +11,6 @@ use App\Models\Group;
 use App\Models\Coupon;
 use App\Models\Wallet;
 use App\Models\Program;
-use App\Mail\Welcomemail;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
 use App\Models\PaymentThread;
@@ -19,7 +18,6 @@ use App\Models\TempTransaction;
 use App\Services\PaymentService;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Mail;
 
 class PaymentController extends Controller
 {
@@ -173,7 +171,7 @@ class PaymentController extends Controller
 
     public function deleteWalletTransaction(Wallet $wallet_id)
     {
-        $this->deleteImage('pop/'. $wallet_id->proof_of_payment);
+        app(\App\Services\UploadService::class)->deleteImage('pop/'. $wallet_id->proof_of_payment);
        
         $wallet_id->delete();
         return back()->with('message', 'Pop succesfully deleted');
@@ -207,7 +205,7 @@ class PaymentController extends Controller
         
         if(checkRoleHas(['Admin'])) {
             try {
-                $data = $this->prepareTrainingDetails($transaction->related, $transaction, $transaction->amount);
+                $data = PaymentService::prepareTrainingDetails($transaction->related, $transaction, $transaction->amount);
                 
                 $data['currency'] = $transaction->currency;
                 $data['currency_symbol'] = $transaction->currency_symbol;
@@ -222,7 +220,7 @@ class PaymentController extends Controller
                 $data['amount'] = $transaction->amount;
                 $data['message'] = ucfirst($transaction->type). ' payment';
 
-                $this->sendWelcomeMail($data);
+                app(\App\Services\Emails\EmailService::class)->sendEmail($data);
             } catch (\Exception $e) {
                 return back()->with('error', $e->getMessage());
             }
@@ -347,7 +345,7 @@ class PaymentController extends Controller
             $request['coupon'] = $coupon->code;
             $request2 = (object) $request->all();
 
-            $response = $this->verifyCoupon($request2, $transaction->program_id);
+            $response = PaymentService::verifyCoupon($request2, $transaction);
 
             if (isset($response['amount'])) {
                 // make this amount already paid for the student
@@ -359,7 +357,7 @@ class PaymentController extends Controller
                     'coupon_amount' => $response['amount'],
                     'coupon_code' => $response['code'],
                 ]);
-                $this->updateCouponStatus($transaction->user->email, $response['id'], $transaction->program_id);
+                PaymentService::updateCouponStatus($transaction->user->email, $response['id'], $transaction->program_id);
             }
         }
 

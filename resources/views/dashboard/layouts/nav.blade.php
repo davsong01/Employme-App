@@ -32,7 +32,7 @@
                     id="navbarDropdown" data-bs-toggle="dropdown" aria-expanded="false">
                     <img src="{{ (filter_var(resolveAuthUser()->profile_picture, FILTER_VALIDATE_URL) !== false)
                         ? resolveAuthUser()->profile_picture
-                        : asset('/avatars/'.resolveAuthUser()->profile_picture) }}"
+                        : (resolveAuthUser()->profile_picture ? asset('/avatars/'.resolveAuthUser()->profile_picture) : asset('profiles/avatar.jpg')) }}"
                         alt="avatar" class="rounded-circle border border-2 border-white" width="42" height="42">
                 </a>
 

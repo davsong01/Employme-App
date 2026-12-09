@@ -97,7 +97,7 @@ class ProfileController extends Controller
         }
 
         if (!empty($request->image)) {
-            $imgName = $this->uploadImage($request->image, 'avatars', 100, 100);
+            $imgName = app(\App\Services\UploadService::class)->uploadImage($request->image, 'avatars', 100, 100);
             $user->profile_picture = $imgName;
         }
         
@@ -158,7 +158,7 @@ class ProfileController extends Controller
             'date' => now(),
         ];
 
-        $this->sendWelcomeMail($data);
+        app(\App\Services\Emails\EmailService::class)->sendEmail($data);
 
         return redirect(route('trainings.show', $program->id))->with('message', 'Facilitator selected succesfully');
     }

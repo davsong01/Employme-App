@@ -1,5 +1,5 @@
 @php
-    $trainingPermissionMenus = app('app\\Http\\Controllers\\Controller')->adminTrainingPermissions();
+    $trainingPermissionMenus = adminTrainingPermissionTree();
 @endphp
 
 <section class="teacher-form-section" id="training-access">

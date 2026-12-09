@@ -5,12 +5,9 @@ namespace App\Http\Controllers\Admin;
 use PDF;
 use App\Models\User;
 use App\Models\Program;
-use App\Mail\Email;
-use App\Mail\Welcomemail;
 use Illuminate\Http\Request;
 use App\Exports\UsersExport;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use App\Http\Controllers\Controller;
 use App\Models\UpdateMails;
 use Illuminate\Support\Facades\Auth;
@@ -131,7 +128,12 @@ class UserController extends Controller
             ];
 
             $pdf = PDF::loadView('emails.receipt', compact('data', 'details'));
-            Mail::to($data['email'])->send(new Welcomemail($data, $details, $pdf));
+            app(\App\Services\Emails\EmailService::class)->sendEmail(array_merge($data, $details, [
+                'type' => 'initial',
+                't_type' => $data['bank'] ?? '',
+                'currency_symbol' => session('currency_symbol', ''),
+                'pdf' => $pdf,
+            ]));
 
             return back()->with('message', 'Student added succesfully');
         }

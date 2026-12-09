@@ -31,4 +31,12 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'assessment_elastic' => [
+        'key' => env('ELASTIC_KEY'),
+        'from' => env('ELASTIC_FROM', 'training.employme@gmail.com'),
+    ],
+
+    'assessment_cron' => [
+        'token' => env('ASSESSMENT_CRON_TOKEN'),
+    ],
 ];

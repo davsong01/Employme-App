@@ -199,12 +199,21 @@ class MockController extends Controller
                 ->whereType(0)
                 ->get();
 
+            $nativeGrants = app(\App\Services\Assessments\ParticipantAssessmentService::class)->grantsFor((int) $programId, (int) resolveAuthUser()->id);
+            $active = app(\App\Services\Assessments\ParticipantAssessmentService::class)->activeFor((int) $programId, (int) resolveAuthUser()->id);
             foreach ($modules as $module) {
                 $hasCompleted = Mocks::where('module_id', $module->id)
                     ->where('user_id', resolveAuthUser()->id)
                     ->exists();
 
                 $module->completed = $hasCompleted ? 1 : 0;
+                $activeAttempt = $active->get('pre:'.$module->id);
+                $module->in_progress = (bool) $activeAttempt;
+                $module->active_attempt_id = $activeAttempt?->id;
+                $module->time_left_seconds = $activeAttempt?->deadline_at
+                    ? max(0, $activeAttempt->deadline_at->getTimestamp() - now()->getTimestamp())
+                    : null;
+                $module->redo = $nativeGrants->has('pre:'.$module->id);
             }
 
             $i = 1;
@@ -223,18 +232,12 @@ class MockController extends Controller
 
     public function grade($uid, $modid)
     {
-
-        $user_results = Mocks::with(['program', 'user'])->where('id', $modid)->where('user_id', $uid)->first();
-
-        $i = 1;
-        $array = json_decode($user_results->certification_test_details, true);
-
-        foreach ($array as $key => $value) {
-            $array[Question::where('id', $key)->value('title')] = $value;
-            unset($array[$key]);
-        }
-
-        return view('dashboard.admin.mocks.edit', compact('user_results', 'array', 'i'));
+        abort_unless(checkRoleHas(['Admin', 'Facilitator', 'Grader']), 403);
+        $result = Mocks::whereKey($modid)->where('user_id', $uid)->firstOrFail();
+        return redirect()->route(request()->is('admin/*') ? 'admin.assessment.records.show' : 'assessment.records.show', [
+            'program' => $result->program_id, 'participant' => $result->user_id,
+            'assessmentKey' => 'pre-module-'.$result->module_id, 'p_id' => $result->program_id,
+        ]);
     }
 
     public function getgrades(Request $request, $id, $internal=false)
@@ -443,138 +446,23 @@ class MockController extends Controller
 
     public function add($uid, $modid)
     {
-        $user_results = Result::with(['program', 'user'])->where('id', $modid)->where('user_id', $uid)->first();
-
-        $i = 1;
-        $array = json_decode($user_results->certification_test_details, true);
-
-        foreach ($array as $key => $value) {
-            $array[Question::where('id', $key)->value('title')] = $value;
-            unset($array[$key]);
-        }
-
-        return view('dashboard.admin.mocks.edit', compact('user_results', 'array', 'i'));
+        abort_unless(checkRoleHas(['Admin', 'Facilitator', 'Grader']), 403);
+        $result = Result::whereKey($modid)->where('user_id', $uid)->firstOrFail();
+        return redirect()->route(request()->is('admin/*') ? 'admin.assessment.records.show' : 'assessment.records.show', [
+            'program' => $result->program_id, 'participant' => $result->user_id,
+            'assessmentKey' => 'post-module-'.$result->module_id, 'p_id' => $result->program_id,
+        ]);
     }
 
     public function store(Request $request)
     {
-        $program = Program::find($request->p_id);
-        if (checkRoleHas(['Student'])) {
-            $module = Module::findOrFail($request->mod_id);
-            abort_unless((int) $module->program_id === (int) $request->p_id, 404);
-            $program = $module->program;
-            if ($error = programPaymentRestrictionError($program, 'pre_class_tests')) {
-                return back()->with('error', $error);
-            }
-        }
-
-        $class_test_details = $request->except(['_token', 'mod_id', 'id', 'prefix__']);
-
-        if (sizeof($class_test_details) < 2) {
-            return back()->with('error', 'You must answer at least 1 question');
-        };
-
-        $certification_test_details = $request->except(['_token', 'mod_id', 'id', 'p_id', 'prefix__']);
-
-        foreach ($certification_test_details as $key => $value) {
-            if ((!isset($certification_test_details[$key]))) {
-                return back()->with('error', 'You must answer at least 1 question');
-            };
-            // print_r(str_word_count($certification_test_details[$key]);
-            if (str_word_count($certification_test_details[$key]) > 500) {
-                return back()->with('error', 'Maximum number of words allowed for each question is 500, please try again');
-            };
-        }
-
-        $check = Mocks::where('user_id', resolveAuthUser()->id)->where('module_id', $request->mod_id)->count();
-
-        if ($check > 0) {
-            return back()->with('error', 'You have already taken this test, Please click "Pre Class Tests" on the left navigation bar to take an available test!');
-        };
-
-        $module ??= Module::findOrFail($request->mod_id);
-
-        $questions = $module->questions->toarray();
-        $no_of_questions = count($questions);
-        $score = 0;
-
-        if ($module->type == 'Certification Test') {
-            try {
-                $results = Mocks::create([
-                    'program_id' => $module->program->id,
-                    'user_id' => resolveAuthUser()->id,
-                    'module_id' => $module->id,
-                    'certification_test_details' => json_encode($certification_test_details),
-                ]);
-            } catch (\Illuminate\Database\QueryException $ex) {
-                $error = $ex->getMessage();
-                return back()->with('error',  'Something went wrong, please try again');
-            }
-        } elseif ($module->type == 'Class Test') {
-            foreach ($questions as $question) {
-                $question_id = $question['id'];
-                if ($request[$question_id] == $question['correct']) {
-                    $score = $score + 1;
-                } else {
-                    $score;
-                }
-            }
-
-            try {
-                if ($module->type == 'Class Test') {
-                    $results = Mocks::create([
-                        'program_id' => $module->program->id,
-                        'user_id' => resolveAuthUser()->id,
-                        'module_id' => $module->id,
-                        'class_test_score' => $score,
-                        'class_test_details' =>  json_encode($class_test_details),
-                    ]);
-                }
-            } catch (\Illuminate\Database\QueryException $ex) {
-                $error = $ex->getMessage();
-                return back()->with('error', 'something went wrong, please take test again');
-            }
-        }
-
-        return Redirect::to('mocks?p_id=' . $program->id)->with('message', 'Pre class Test results have been recorded, you will be able to view results after post class tests');
+        abort(409, 'This pre-test form has been replaced. Open the test again to start or resume a recorded attempt.');
     }
-
-
 
     public function show($id, Request $request)
     {
-        if (checkRoleHas(['Student'])) {
-            $program = Program::findOrFail($request->p_id);
-            if ($error = programPaymentRestrictionError($program, 'pre_class_tests')) {
-                return back()->with('error', $error);
-            }
-        }
-        $questions = Question::with('module')->where('module_id', $id)->get();
-        $i = 1;
-        //check if registered module
-        $questionsarray = $questions->toArray();
-        
-        if (empty($questionsarray) || $questionsarray[0]['module']['program_id'] <> $request->p_id) {
-            return back()->with('error', 'No questions avaliable at the moment, please contact admin');
-        };
-
-        $module_type = Module::where('id', $id)->value('type');
-
-        foreach ($questions as $question) {
-            $program_name = $question->module->program->p_name;
-            $program = $question->module->program()->first();
-            $time = $question->module->time;
-            $module_title = $question->module->title;
-        }
-
-        if ($module_type == 'Class Test') {
-            return view('dashboard.student.pretests.quizz', compact('questions', 'i', 'program', 'program_name', 'module_title', 'time'));
-        }
-        if ($module_type == 'Certification Test') {
-            return view('dashboard.student.pretests.certification', compact('questions', 'i', 'program', 'program_name', 'module_title', 'time'));
-        }
+        return app(ParticipantAssessmentController::class)->instructions($request, (int) $id, 'pre', app(\App\Services\Assessments\ParticipantAssessmentService::class));
     }
-
 
     public function edit($id)
     {
@@ -584,61 +472,11 @@ class MockController extends Controller
 
     public function update(Mocks $mock, Request $request)
     {
-
-        try {
-            
-            if (checkRoleHas(['Facilitator'])) {
-                $marked_by = resolveAuthUser()->name;
-                $roleplayscore = $request->roleplayscore;
-                $grader = $mock->grader;
-                $email_test_score = $mock->email_test_score;
-                $certification_score = $mock->certification_test_score;
-            }
-
-            if(checkRoleHas(['Admin'])) {
-                $marked_by = $mock->marked_by;
-                $roleplayscore = $request->roleplayscore;
-                $grader = 'Admin';
-                $email_test_score = $request->emailscore;
-                $certification_score = $request->certification_score;
-            }
-
-            if (checkRoleHas(['Grader'])) {
-                $marked_by = $mock->marked_by;
-                $roleplayscore = $mock->role_play_score;
-                $grader = resolveAuthUser()->name;
-                $email_test_score = $request->emailscore;
-                $certification_score = $request->certification_score;
-            }
-
-            $mock->marked_by = $marked_by;
-            $mock->grader = $grader;
-            $mock->certification_test_score = $certification_score;
-            $mock->role_play_score = $roleplayscore;
-            $mock->email_test_score = $email_test_score;
-
-            // dd($mock->id);
-            $mock->save();
-        } catch (PDOException $ex) {
-            return back()->with('error', $ex->getMessage());
-        }
-
-        return Redirect::to(route('mocks.getgrades', $mock->program_id))->with('message', 'User Scores have been updated successfully');
+        abort(409, 'This marking form has been retired. Open Assessment Details / History to save a score with its revision history.');
     }
 
     public function destroy(Request $request)
     {
-        if(checkRoleHas(['Admin'])) {
-            $users_results = Mocks::where('user_id', $request->id)->get();
-
-            //delete all user results
-            foreach ($users_results as $results) {
-                $results->delete();
-            };
-
-
-            return redirect('mockresults')->with('message', 'All Pre Test Results for this user have been deleted successfully');
-        }
-        return back();
+        abort(409, 'Pre-test submissions are retained. Authorize a resit from the individual assessment details instead.');
     }
 }

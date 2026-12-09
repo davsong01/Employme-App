@@ -56,16 +56,14 @@ class ForgotPasswordController extends Controller
             ]); 
         }
 
-        $details['subject'] = "You have requested a Password Recovery Link";
-        $body = '<p>Hello! ' . $user->name . '</p>';
         $reset_link =  url('/') . "/reset-password?token=" . $tk;
-        $body .= '<p style="line-height: 2.0;">Please click the button below to reset your password <br><br><a target="_blank" href="' . $reset_link . '">RESET PASSWORD</a><br/><br/>If you did not request for Password Recovery, kindly notify support Immediately.<b><hr/><br>Warm Regards. (' . config('app.name') . ')<br/></p>';
 
         $details['email'] = $user->email;
-        $details['content'] = $body;
-        $details['type'] = 'bulk';
+        $details['name'] = $user->name;
+        $details['reset_link'] = $reset_link;
+        $details['type'] = 'password_recovery';
 
-        $this->sendGenericEmail($details);
+        app(\App\Services\Emails\EmailService::class)->sendEmail($details);
         dd('donme');
         return back()->with('status', "We have sent a password reset email to: {$request->email}");
     }

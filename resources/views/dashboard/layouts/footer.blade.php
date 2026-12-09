@@ -2,7 +2,7 @@
     <div class="col-12">
         <p style="text-align:center; color:black; margin: 0;">
             ©{{ date("Y") }} All Rights Reserved by {{ config('app.name') }} | 
-            <a href="https://techdaves.com">Designed by TechDaves</a>
+            <a href="https://dembrix.com">Designed by Dembrix</a>
         </p>
     </div>
 </footer>

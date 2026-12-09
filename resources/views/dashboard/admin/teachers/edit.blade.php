@@ -47,7 +47,7 @@
                         @include('dashboard.admin.teachers.partials.profile-fields', ['teacher' => $user, 'showLicenseVerification' => true])
 
                         @if ($allpermissions['teachers.update.menu'])
-                            @include('dashboard.admin.teachers.partials.menu-permission-fields', ['menuPermissions' => app('app\\Http\\Controllers\\Controller')->adminMenus(), 'selectedMenuPermissions' => $user->permissions()])
+                            @include('dashboard.admin.teachers.partials.menu-permission-fields', ['menuPermissions' => adminMenuTree(), 'selectedMenuPermissions' => $user->permissions()])
                         @endif
 
                         @if ($allpermissions['teachers.update.training.access'])
