@@ -1,11 +1,10 @@
 <!DOCTYPE html>
 <html dir="ltr" lang="{{ app()->getLocale() }}">
-<title>@yield('title')</title>
 
 <head>
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>{{ config('app.name', 'Welcome') }}</title>
+    <title>@yield('title', config('app.name', 'Welcome'))</title>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,16 +12,15 @@
     <meta name="description" content="">
     <meta name="author" content="">
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ asset('vendor/cbt/bootstrap-5.3.0.min.css') }}" rel="stylesheet">
 
     <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
 
-    <script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery.form/4.2.2/jquery.form.min.js"></script>
+    <script src="{{ asset('vendor/cbt/jquery-3.6.4.min.js') }}"></script>
+    <script src="{{ asset('vendor/cbt/bootstrap-5.3.0.bundle.min.js') }}"></script>
+    <script src="{{ asset('vendor/cbt/jquery.form-4.2.2.min.js') }}"></script>
 
     <link rel="icon" type="image/png" sizes="16x16" href="{{ asset(\App\Models\Settings::value('favicon')) }}">
-    <title>{{ config('app.name') }}</title>
     <link href="{{ asset('dist/css/style.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" type="text/css" href="{{ asset('assets/libs/select2/dist/css/select2.min.css') }}">
     <link rel="stylesheet" href="{{ asset('modal.css') }}" />
@@ -661,7 +659,7 @@
 
     </div>
 
-    <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
+    <script src="{{ asset('js/jquery-ui.min.js') }}"></script>
     {{-- <script src="path/to/jquery.ui.touch-punch-improved.js"></script> --}}
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui-touch-punch/0.2.3/jquery.ui.touch-punch.min.js"></script>
 
@@ -681,48 +679,26 @@
     {{-- <script src="{{ asset('assets/libs/select2/dist/js/select2.min.js') }}"></script> --}}
 
     <script>
-        $('#zero_config').DataTable({
-            "ordering": true,
-            "pageLength": 100,
-            "lengthMenu": [
-                [100, 250, 500, 1000, 2000, -1], 
-                [100, 250, 500, 1000, 2000, "All"] 
-            ],
-
-            "scrollX": true,   
-            "scroller": true,  
-            "responsive": true,
-            "autoWidth": false 
-        });
-
-        $('#transTable').DataTable({
-            "ordering": false,
-            "scrollY": true,
-            "scrollX": true,
-            "scroller": true
-        });
-        
-        $(".select2").select2();
-
-        $(document).ready( function () {
-            $('#myTable').DataTable( {
-                "ordering": false,
-                "pageLength": 50,
-                "scrollY": true,
-                    "scrollX": true,
-                    "scroller": true
-            } );   
-        } );
-        
-        $(".delete").on("submit", function () {
-            return confirm("Are you sure?");
-        });
+        if (window.jQuery) {
+            if ($.fn.DataTable) {
+                if ($('#zero_config').length) {
+                    $('#zero_config').DataTable({ordering: true, pageLength: 100, lengthMenu: [[100, 250, 500, 1000, 2000, -1], [100, 250, 500, 1000, 2000, 'All']], scrollX: true, scroller: true, responsive: true, autoWidth: false});
+                }
+                if ($('#transTable').length) { $('#transTable').DataTable({ordering: false, scrollY: true, scrollX: true, scroller: true}); }
+                if ($('#myTable').length) { $('#myTable').DataTable({ordering: false, pageLength: 50, scrollY: true, scrollX: true, scroller: true}); }
+            }
+            if ($.fn.select2) { $('.select2').select2(); }
+            $('.delete').on('submit', function () { return confirm('Are you sure?'); });
+        }
     </script>
     @yield('extra-scripts')
     <script>
-        CKEDITOR.replace("ckeditor", {
-                uiColor: '#9AB8F3'
-            });
-        };
+        if (window.CKEDITOR && document.getElementById('ckeditor') && !CKEDITOR.instances.ckeditor) {
+            CKEDITOR.replace('ckeditor', {uiColor: '#9AB8F3'});
+        }
+        document.addEventListener('DOMContentLoaded', function () {
+            const loader = document.querySelector('.preloader');
+            if (loader) { loader.remove(); }
+        });
     </script>
 </body>

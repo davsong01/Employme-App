@@ -24,6 +24,7 @@ class TransactionLookupTest extends TestCase
             $table->decimal('amount', 11, 2)->default(0);
             $table->decimal('balance', 11, 2)->default(0);
             $table->string('currency_symbol')->nullable();
+            $table->string('transid')->nullable();
             $table->timestamps();
         });
 

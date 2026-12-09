@@ -10,21 +10,6 @@ use App\Http\Controllers\Controller;
 class PaystackController extends Controller
 {
     public function query($transaction, $query_only=null){
-        $isBalance = $transaction->is_balance ?? false; // Add this later to the temp
-        
-        if(empty($query_only)){
-            if ($isBalance) {
-                // $request['transid'] = $transaction->transid;
-                // DB::table('program_user')->whereId($request->user_program)->update(['balance_transaction_id' => $request['transid']]);
-            } else {
-                // $request['transid'] = $transaction->transid;
-                // dd($request->all())l
-                // app('app\Http\Controllers\Controller')->createTempDetails($request, $mode->id);
-            }
-        }else{
-            // $request['transid'] = $transaction->transid;
-        }
-        
         $url = "https://api.paystack.co/transaction/initialize";
         
         // Convert amount using payment mode exchange rate
@@ -92,7 +77,7 @@ class PaystackController extends Controller
                 "Cache-Control: no-cache",
             ),
         ));
-
+        
         $response = curl_exec($curl);
         
         $err = curl_error($curl);

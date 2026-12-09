@@ -137,12 +137,11 @@
 
 @section('content')
 @php
-    $mockByModule = $mock_results->keyBy('module_id');
     $resultCount = $results->count();
     $moduleCount = $results->pluck('module_id')->unique()->count();
     $certifiedModules = $results->where('module.type', 'Certification Test')->count();
     $classModules = $results->where('module.type', 'Class Test')->count();
-    $certScore = $results->first()?->certification_test_score ?? 0;
+    $certScore = $cert_score ?? $results->sum('certification_test_score');
 @endphp
 
 <div class="container-fluid py-3 results-page">
@@ -155,8 +154,7 @@
                 </span>
                 <h3 class="mb-3">My Completed Tests</h3>
                 <p class="mb-4 text-white-50">
-                    Review your pre-class and post-class performance in a cleaner dashboard view.
-                    Pre-class results are shown separately and do not feed the final score summary.
+                    This page shows your post-class assessment results. Pre-test scores and history are not shown here.
                 </p>
                 <div class="row g-3">
                     <div class="col-md-4">
@@ -174,7 +172,7 @@
                     <div class="col-md-4">
                         <div class="summary-stat">
                             <div class="summary-label">Certification Score</div>
-                            <div class="summary-value">{{ $certScore }}%</div>
+                            <div class="summary-value">{{ $certScore }} / {{ $program->scoresettings?->certification ?? '—' }}</div>
                         </div>
                     </div>
                 </div>
@@ -186,7 +184,7 @@
                         <strong>Notes</strong>
                     </div>
                     <ul class="mb-0 ps-3">
-                        <li class="mb-2">Pre-class results are not included in the final result computation.</li>
+                        <li class="mb-2">Pre-tests are separate from these post-class results.</li>
                         <li class="mb-2">Retake is available where the module permits it.</li>
                         <li>Comments appear when a grader or facilitator has left feedback.</li>
                     </ul>
@@ -196,6 +194,7 @@
     </div>
 
     @include('layouts.partials.alerts')
+    <a class="btn btn-outline-primary mb-3" href="{{ route('assessment.records.index', ['program' => $program->id, 'participant' => resolveAuthUser()->id, 'p_id' => $program->id]) }}">All assessment details / history</a>
 
     @if($results->count() < 1)
         <div class="empty-state text-center">
@@ -212,7 +211,6 @@
             @foreach($results as $result)
                 @php
                     $module = $result->module;
-                    $mockResult = $mockByModule->get($module->id);
                     $showComments = (isset($result->grader_comment) && !empty($result->grader_comment)) || (isset($result->facilitator_comment) && !empty($result->facilitator_comment));
                     $scoreColor = $result->module->type == 'Class Test'
                         ? (in_array($result->redo_test, [0, 2]) ? 'accent-green' : 'accent-red')
@@ -241,41 +239,26 @@
                                 @else
                                     <span class="badge bg-info text-light">Certification</span>
                                 @endif
-                                @if($mockResult)
-                                    <span class="badge bg-secondary">Pre-test linked</span>
-                                @endif
                             </div>
 
+                            <a class="btn btn-outline-primary btn-sm mb-3" href="{{ route('assessment.records.show', ['program' => $program->id, 'participant' => resolveAuthUser()->id, 'assessmentKey' => 'post-module-'.$result->module_id, 'p_id' => $program->id]) }}">Details / History</a>
                             <div class="score-box">
                                 <div class="score-label">Post Class Test Score</div>
                                 <div class="score-value {{ $scoreColor }}">
                                     @if($module->type == 'Class Test')
-                                        {{ in_array($result->redo_test, [0, 2]) ? $result->class_test_score . '/' . $module->noofquestions : 'Processing' }}
+                                        {{ in_array($result->redo_test, [0, 2]) ? $result->class_test_score . '/' . ($result->recordedAttempt?->assessment_snapshot['max_score'] ?? $module->noofquestions) : 'Processing' }}
                                     @else
-                                        {{ ($result->certification_test_score > 0 && in_array($result->redo_test, [0, 2])) ? $result->certification_test_score . '/' . $program->scoresettings->certification : 'Processing' }}
+                                        {{ (($result->recordedAttempt ? $result->recordedAttempt->status === 'marked' : $result->certification_test_score > 0) && in_array($result->redo_test, [0, 2])) ? $result->certification_test_score . '/' . $program->scoresettings->certification : 'Processing' }}
                                     @endif
                                 </div>
                             </div>
 
-                            @if($mockResult)
-                                <div class="score-box">
-                                    <div class="score-label">Pre Class Test Score</div>
-                                    <div class="score-value">
-                                        @if($mockResult->module->type == 'Class Test')
-                                            {{ $mockResult->class_test_score . '/' . $mockResult->module->noofquestions }}
-                                        @else
-                                            {{ $mockResult->certification_test_score ?? 'Processing' }}
-                                        @endif
-                                    </div>
-                                </div>
-                            @endif
-
                             @if($result->module->type == 'Class Test' && $result->module->allow_test_retake == 1)
                                 @php
-                                    $details = certificationStatus($program->id, resolveAuthUser()->id);
+                                    $canRepeat = ($assessment_summary->total_score ?? 0) < ($program->scoresettings?->passmark ?? 0);
                                 @endphp
-                                @if($details['status'] == 'NOT CERTIFIED')
-                                    <a onclick="return confirm('This will clear all your scores for this module. Are you sure you want to do this?');"
+                                @if($canRepeat)
+                                    <a onclick="return confirm('Start another attempt? Your previous attempts will remain in history.');"
                                        href="{{ route('user.retake.module.test', ['module' => $result->module_id, 'p_id' => $result->program_id]) }}"
                                        class="btn btn-outline-danger btn-sm w-100 test-footer">
                                         <i class="fas fa-redo me-1"></i> Retake Module

@@ -404,7 +404,7 @@ class CertificateController extends Controller
                 'attachments' => [$realpath],
             ];
             
-            $this->sendGenericEmail($details);
+            app(\App\Services\Emails\EmailService::class)->sendEmail($details);
         }
 
         $regenerationRequest->save();
@@ -544,7 +544,7 @@ class CertificateController extends Controller
             'auto_certificate_settings' => $autoSettings,
         ]);
 
-        app('App\Http\Controllers\Admin\ProgramController')->deleteAllFilesInAPublicFolder('certificate_previews');
+        app(\App\Services\UploadService::class)->deleteAllFilesInAPublicFolder('certificate_previews');
 
 
         // $template->certificatePrograms()->attach($request->program_ids);
@@ -612,7 +612,7 @@ class CertificateController extends Controller
             'auto_certificate_settings' => $autoSettings,
         ]);
 
-        app('App\Http\Controllers\Admin\ProgramController')->deleteAllFilesInAPublicFolder('certificate_previews');
+        app(\App\Services\UploadService::class)->deleteAllFilesInAPublicFolder('certificate_previews');
 
 
         $template->certificatePrograms()->sync($request->program_ids);

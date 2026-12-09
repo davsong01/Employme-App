@@ -44,7 +44,7 @@ class GroupedProgramController extends Controller
         ]);
 
         if ($request->file('image')) {
-            $file = $this->uploadFileToUploads($request->file('image'), 'image', 'trainings', 533, 533);
+            $file = app(\App\Services\UploadService::class)->uploadFileToUploads($request->file('image'), 'image', 'trainings', 533, 533);
             $validated['image'] = 'trainingimage/' . $file;
         }
 
@@ -103,7 +103,7 @@ class GroupedProgramController extends Controller
         ]);
         
         if ($request->file('image')) {
-            $file = $this->uploadFileToUploads($request->file('image'), 'image', 'trainings', 533, 533);
+            $file = app(\App\Services\UploadService::class)->uploadFileToUploads($request->file('image'), 'image', 'trainings', 533, 533);
             $validated['image'] = 'trainingimage/' . $file;
         }else {
             $validated['image'] = $groupedprogram->image;

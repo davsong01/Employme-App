@@ -110,7 +110,7 @@
   <footer class="bg-light py-5">
     <div class="container">
       <div class="small text-center text-muted">©{{ date("Y") }} All Rights Reserved by {{ config('app.name') }} | <a
-                href="https://techdaves.com">Designed by TechDaves</a></div>
+                href="https://dembrix.com">Designed by Dembrix</a></div>
     </div>
   </footer>
 

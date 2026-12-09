@@ -8,7 +8,6 @@ use App\Models\User;
 use App\Models\Admin;
 use App\Models\Program;
 use App\Models\Material;
-use App\Mail\Welcomemail;
 use App\Models\PaymentMode;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;

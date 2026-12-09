@@ -95,6 +95,17 @@ class MaterialController extends Controller
         }
     }
 
+    public function showCatalogue($program)
+    {
+        // Check program
+        $status = false;
+        if ($program->show_catalogue_popup == 'yes' && resolveAuthUser()->downloaded_catalogue == 'no') {
+            $status = true;
+        }
+
+        return $status;
+    }
+
     public function getTrainingMaterials(Program $training){
         $i = 1;
 
@@ -149,7 +160,7 @@ class MaterialController extends Controller
             $file = $item['file'];
             $filename = Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME));
             $preferredName = $data['program_id'] . '/' . $filename . '.' . $file->getClientOriginalExtension();
-            $path = $this->storeFileInUploadsDiskAndEncodeInDb($file, 'materials', $preferredName);
+            $path = app(\App\Services\UploadService::class)->storeFileInUploadsDiskAndEncodeInDb($file, 'materials', $preferredName);
 
             Material::create([
                 'title' => $item['title'],

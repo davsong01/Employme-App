@@ -454,12 +454,7 @@
                                             <div class="button-container">
                                                 @if (!empty($user->training_result))
                                                     @if($permissions['results.add'])
-                                                        <a data-bs-toggle="tooltip" data-placement="top" title="Update Test Scores:"
-                                                            class="btn btn-info btn-sm open-result-modal" 
-                                                            data-id="{{ $user->id }}" data-uid="{{ $user->user_id }}" data-pid="{{$user->program_id}}", data-p_id = {{ $user->program_id }}
-                                                            href="javascript:void(0)">
-                                                            <i class="fa fa-edit"> View/Update</i>
-                                                        </a>
+                                                        <a class="btn btn-primary btn-sm" href="{{ route(request()->is('admin/*') ? 'admin.assessment.records.index' : 'assessment.records.index', ['program' => $user->program_id, 'participant' => $user->user_id, 'p_id' => $user->program_id]) }}">View / Mark assessments</a>
                                                 
                                                     @endif
                                                     
@@ -516,6 +511,8 @@
                                     @endif
 
                                     <div class="button-container">
+                                        <a class="btn btn-outline-primary btn-sm" href="{{ route(request()->is('admin/*') ? 'admin.assessment.records.index' : 'assessment.records.index', ['program' => $user->program_id, 'participant' => $user->user_id, 'p_id' => $user->program_id]) }}">Assessment Details / History</a>
+
                                         @if($menuPermissions['impersonate'])
                                             <a target="_blank" data-bs-toggle="tooltip" data-placement="top" title="Impersonate User"
                                             class="btn btn-dark btn-sm" href="{{ route('impersonate', $user->user_id) }}">

@@ -282,7 +282,7 @@ class PopController extends Controller
     //         $data['realfilename'] = $file . '.' . $extension;
     //         $data['transaction'] = $transaction;
 
-    //         $this->sendWelcomeMail($data);
+    //         app(\App\Services\Emails\EmailService::class)->sendEmail($data);
     //     } catch (\Exception $e) {
     //         // dd($e->getMessage(), $e->getLine().$e->getFile());
     //         \Log::info($e->getMessage());
@@ -478,7 +478,7 @@ class PopController extends Controller
                     'realfilename' => $fileName,
                     'transaction' => $transaction,
                 ];
-                $this->sendWelcomeMail($mailData);
+                app(\App\Services\Emails\EmailService::class)->sendEmail($mailData);
             } catch (\Throwable $th) {
                 report ($th);
             }
@@ -637,7 +637,7 @@ class PopController extends Controller
                         $data['name'] = $transaction->name;
                         $data['transaction'] = $transaction;
                         $data['program'] = $program;
-                        $this->sendWelcomeMail($data);
+                        app(\App\Services\Emails\EmailService::class)->sendEmail($data);
                         
                         $pop->delete();
     

@@ -212,12 +212,12 @@ class ProgramController extends Controller
 
         //Save booking form
         if ($request->file('booking_form')) {
-            $filePath = $this->uploadFileToUploads($request->file('booking_form'), 'booking_form', 'bookingforms');
+            $filePath = app(\App\Services\UploadService::class)->uploadFileToUploads($request->file('booking_form'), 'booking_form', 'bookingforms');
             $filePath = 'bookingforms/' . $filePath;
         }
 
         // uploads file to the desired folder in uploads directory
-        $file = $this->uploadFileToUploads($request->file('image'), 'image', 'trainings', 533, 533);
+        $file = app(\App\Services\UploadService::class)->uploadFileToUploads($request->file('image'), 'image', 'trainings', 533, 533);
         $data['image'] = 'trainingimage/' . $file;
 
         if ($request->has('show_locations') && $request->show_locations == 'yes') {
@@ -349,7 +349,7 @@ class ProgramController extends Controller
     {
         $data = $request->only(['show_sub', 'p_name', 'p_abbr', 'p_amount', 'e_amount', 'early_bird_active_till', 'p_start', 'status', 'p_end', 'hasmock', 'off_season', 'is_closed','haspartpayment', 'show_modes', 'show_locations', 'allow_payment_restrictions', 'allow_payment_restrictions_for_materials', 'allow_payment_restrictions_for_pre_class_tests', 'allow_payment_restrictions_for_post_class_tests', 'allow_payment_restrictions_for_results', 'allow_payment_restrictions_for_certificates', 'allow_payment_restrictions_for_completed_tests', 'allow_preferred_timing', 'allow_flexible_payment', 'only_certified_should_see_certificate', 'program_lock', 'login_without_password','currencies', 'currency_values','ai_settings']);
 
-        $this->deleteAllFilesInAPublicFolder('certificate_previews');
+        app(\App\Services\UploadService::class)->deleteAllFilesInAPublicFolder('certificate_previews');
 
         $hasLegacyInputs = $request->hasFile('auto_certificate_template')
             || $request->filled('existing_auto_certificate_template')
@@ -420,14 +420,14 @@ class ProgramController extends Controller
 
             // Dont delete old files, another progeam may be using it
             // uploads file to the desired folder in uploads directory
-            $file = $this->uploadFileToUploads($request->file('image'), 'image', 'trainings', 533, 533);
+            $file = app(\App\Services\UploadService::class)->uploadFileToUploads($request->file('image'), 'image', 'trainings', 533, 533);
 
             $data['image'] = 'trainingimage/' . $file;
         }
 
         if ($request->hasFile('booking_form')) {
             //Save booking form
-            $filePath = $this->uploadFileToUploads($request->file('booking_form'), 'booking_form', 'bookingforms');
+            $filePath = app(\App\Services\UploadService::class)->uploadFileToUploads($request->file('booking_form'), 'booking_form', 'bookingforms');
 
             $data['booking_form'] = 'bookingforms/' . $filePath;
         }

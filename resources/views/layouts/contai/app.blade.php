@@ -281,8 +281,8 @@
                                
                                 Copyright &copy;<script>
                                     document.write(new Date().getFullYear());
-                                </script> All rights reserved | Designed by <a href="https://www.techdaves.com/"
-                                    target="_blank">Techdave</a>
+                                </script> All rights reserved | Designed by <a href="https://www.dembrix.com/"
+                                    target="_blank">Dembrix</a>
                             </p>
                         </div>
                         <div class="footer__copyright__payment"><img src="{{ asset('contai/img/payment-item.png')}}" alt=""></div>

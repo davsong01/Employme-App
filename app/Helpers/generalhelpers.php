@@ -139,7 +139,7 @@ if (!function_exists("certificationStatusNew")) {
         // Use ?-> to check if $program and scoresettings exist. Fallback to 0 passmark if missing.
         $passmark = $program?->scoresettings?->passmark ?? 0;
         
-        $training_result->certification_status = (isset($training_result->total_score) && $training_result->total_score >= $passmark) 
+        $training_result->certification_status = (($training_result->assessment_complete ?? true) && isset($training_result->total_score) && $training_result->total_score >= $passmark)
             ? 'CERTIFIED' 
             : 'NOT CERTIFIED';
 
@@ -833,22 +833,79 @@ if (!function_exists("getPackageAccess")) {
     }
 }
 
-if (!function_exists("allRoutes")){
+if (!function_exists("adminMenuTree")) {
+    function adminMenuTree($type = null, $parent = null)
+    {
+        $menus = collect(config('admin.menus', []));
+
+        if ($parent) {
+            $menus = $menus->where('parentId', $parent);
+        }
+
+        if ($type) {
+            $menus = $menus->where('type', $type);
+            if ($type === 'access') {
+                return $menus;
+            }
+        }
+
+        $grouped = $menus->groupBy('parentId');
+
+        return $grouped->get(null, collect())->map(function ($parent) use ($grouped) {
+            return array_merge($parent, [
+                'children' => $grouped->get($parent['id'], collect())->toArray(),
+            ]);
+        });
+    }
+}
+
+if (!function_exists("adminTrainingPermissionTree")) {
+    function adminTrainingPermissionTree($children = null)
+    {
+        $permissions = collect(config('admin.training_permissions', []))->sortBy('order');
+
+        if ($children) {
+            return $permissions->whereNotNull('category_id');
+        }
+
+        $grouped = $permissions->groupBy('category_id');
+
+        return $grouped->get(null, collect())->map(function ($parent) use ($grouped) {
+            return array_merge($parent, [
+                'children' => $grouped->get($parent['id'], collect())->sortBy('order')->toArray(),
+            ]);
+        });
+    }
+}
+
+if (!function_exists("allRoutes")) {
     function allRoutes($type = null, $parent = null)
     {
-        $menus = app('App\Http\Controllers\Controller')->adminMenus($type, $parent);
-        $menus = app('App\Http\Controllers\Controller')->flattenedMenus($menus);
-        
-        return $menus;
+        $routes = [];
+        $flatten = function ($menus) use (&$flatten, &$routes) {
+            foreach ($menus as $menu) {
+                if (isset($menu['route'])) {
+                    $routes[] = $menu['route'];
+                }
+                if (!empty($menu['children'])) {
+                    $flatten($menu['children']);
+                }
+            }
+        };
+        $flatten(adminMenuTree($type, $parent));
+
+        return $routes;
     }
 }
 
 if (!function_exists("allAccess")) {
     function allAccess()
     {
-        $menus = app('App\Http\Controllers\Controller')->adminTrainingPermissions('children');
-
-        return $menus->sortBy('order')->pluck('route')->toArray();
+        return collect(config('admin.training_permissions', []))
+            ->sortBy('order')
+            ->whereNotNull('category_id')
+            ->pluck('route')
+            ->toArray();
     }
 }
 

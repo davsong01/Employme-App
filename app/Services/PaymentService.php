@@ -2,17 +2,17 @@
 
 namespace App\Services;
 
-use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Group;
 use App\Models\Coupon;
 use App\Models\Program;
 use App\Models\Currency;
 use App\Models\CouponUser;
+use App\Models\PaymentMode;
 use App\Models\PaymentThread;
 use App\Models\TempTransaction;
 use App\Models\Transaction;
-use App\Services\CouponService;
+use App\Services\Emails\EmailService;
 use Illuminate\Support\Facades\DB;
 
 
@@ -166,6 +166,119 @@ class PaymentService
         ];
     }
 
+    public static function getCouponData($paymentType, $coupon, $isPackage, $amount, $program, $email): array
+    {
+        $invalid = static fn ($message, $coupon = null) => [
+            'status' => false,
+            'message' => $message,
+            'discount' => 0,
+            'total_due' => $amount,
+            'coupon_id' => $coupon->id ?? null,
+            'code' => $coupon->code ?? null,
+        ];
+
+        if (! $coupon) {
+            return $invalid('Invalid or inactive coupon code.');
+        }
+
+        if (in_array($paymentType, ['part', 'earlybird'], true)) {
+            return $invalid('Coupon not valid for part payment or earlybird.', $coupon);
+        }
+
+        $appliesToProgram = $program && ($isPackage
+            ? (int) $coupon->group_id === (int) $program->id
+            : (int) $coupon->program_id === (int) $program->id);
+        if (! $appliesToProgram) {
+            return $invalid('Coupon does not apply to this program.', $coupon);
+        }
+
+        $alreadyUsed = CouponUser::where('email', $email)
+            ->where('coupon_id', $coupon->id)
+            ->where('status', 1)
+            ->exists();
+        if ($alreadyUsed) {
+            return $invalid('Coupon already applied.', $coupon);
+        }
+
+        $discount = match ($coupon->type) {
+            'percentage' => round(((float) $coupon->amount / 100) * (float) $amount, 2),
+            'fixed' => min((float) $coupon->amount, (float) $amount),
+            default => 0,
+        };
+
+        return [
+            'status' => true,
+            'message' => 'Coupon valid.',
+            'discount' => $discount,
+            'total_due' => max(0, (float) $amount - $discount),
+            'coupon_id' => $coupon->id,
+            'code' => $coupon->code,
+        ];
+    }
+
+    /**
+     * Validate a coupon against an existing transaction, for admin payment edits.
+     * The returned `amount` key is retained for the gradebook's legacy caller.
+     */
+    public static function verifyCoupon($request, TempTransaction $transaction): array
+    {
+        $coupon = Coupon::where('code', $request->coupon ?? null)->first();
+        $program = $transaction->related;
+        $email = $transaction->user->email ?? ($request->email ?? null);
+        $data = static::getCouponData(
+            $transaction->type,
+            $coupon,
+            (bool) $transaction->is_package,
+            (float) ($transaction->expected_amount ?? $transaction->amount ?? 0),
+            $program,
+            $email
+        );
+
+        if ($data['status']) {
+            $data['id'] = $data['coupon_id'];
+            $data['amount'] = $data['discount'];
+        }
+
+        return $data;
+    }
+
+    public static function initiateCoupon(array $data): ?CouponUser
+    {
+        try {
+            return CouponUser::create([
+                'email' => $data['email'],
+                'coupon_id' => $data['coupon_id'],
+                'status' => 0,
+                'transactionId' => $data['transactionId'],
+                'group_id' => ! empty($data['isPackage']) ? ($data['group_id'] ?? null) : null,
+                'program_id' => empty($data['isPackage']) ? ($data['program_id'] ?? null) : null,
+            ]);
+        } catch (\Throwable $exception) {
+            report($exception);
+            return null;
+        }
+    }
+
+    public static function getCouponTransactionFromTransaction($transaction): ?CouponUser
+    {
+        return CouponUser::where('transactionId', $transaction->transid)->first();
+    }
+
+    public static function completeCoupon($couponTransaction): bool
+    {
+        return $couponTransaction ? (bool) $couponTransaction->update(['status' => 1]) : false;
+    }
+
+    public static function updateCouponStatus($email, $couponId, $programId): bool
+    {
+        $couponUsage = CouponUser::where('coupon_id', $couponId)
+            ->where('email', $email)
+            ->where('program_id', $programId)
+            ->first();
+
+        return $couponUsage ? (bool) $couponUsage->update(['status' => 1]) : false;
+    }
+
     public static function getReference($prefix=null){
         date_default_timezone_set("Africa/Lagos");
         return ($prefix ? $prefix. '-' : '') . date('YmdHi') . '-' . rand(11111111, 99999999);
@@ -223,6 +336,45 @@ class PaymentService
         } catch (\Throwable $th) {
             return $th->getMessage() . 'Line: ' . $th->getLine();
         }
+    }
+
+    public static function prepareTrainingDetails($program, $paymentDetails, $amount): array
+    {
+        $paymentMode = PaymentMode::find($paymentDetails->payment_mode);
+        $processor = $paymentMode->processor ?? null;
+
+        return [
+            'programFee' => $program->p_amount,
+            'programName' => $program->p_name,
+            'programAbbr' => $program->p_abbr,
+            'bookingForm' => $program->booking_form,
+            'name' => $paymentDetails->name,
+            'email' => $paymentDetails->email,
+            'phone' => $paymentDetails->phone,
+            'password' => bcrypt('12345'),
+            'program_id' => $program->id,
+            'amount' => $amount,
+            't_type' => strtoupper($processor) ?? 'bank_transfer',
+            'payload' => $paymentDetails->payload,
+            'facilitator_id' => $paymentDetails->facilitator_id ?? null,
+            'facilitator_name' => isset($paymentDetails->facilitator_id)
+                ? User::whereKey($paymentDetails->facilitator_id)->value('name')
+                : null,
+            'location' => $paymentDetails->location ?? ' ',
+            'paymentModeDetails' => [
+                'id' => $paymentMode->id ?? 0,
+                'type' => $paymentMode->type ?? 'bank_transfer',
+                'processor' => $paymentMode->processor ?? 'bank_transfer',
+                'currency' => $paymentMode->currency ?? '&#x20A6;',
+                'currency_symbol' => $paymentMode->currency_symbol ?? '&#x20A6;',
+                'exchange_rate' => $paymentMode->exchange_rate ?? 1,
+            ],
+            'roles' => 'Student',
+            'transid' => $paymentDetails->transid,
+            't_location' => $paymentDetails->location,
+            'training_mode' => $paymentDetails->training_mode,
+            'preferred_timing' => $paymentDetails->preferred_timing,
+        ];
     }
 
     public static function getConvertedCurrency($transaction){
@@ -515,8 +667,8 @@ class PaymentService
             ]);
 
             if (!empty($transaction->coupon_id)) {
-                $couponTransaction = CouponService::getCouponTransactionFromTransaction($transaction);
-                CouponService::completeCoupon($couponTransaction);
+                $couponTransaction = PaymentService::getCouponTransactionFromTransaction($transaction);
+                PaymentService::completeCoupon($couponTransaction);
             }
             $transaction->update([
                 'status' => 'complete',
@@ -908,7 +1060,7 @@ class PaymentService
 
                 if ($couponCheck) {
                     // Apply coupon to amount
-                    $couponData = CouponService::getCouponData($payment_type, $couponCheck, $isPackage, $computedAmount, $program, $participant['email']);
+                    $couponData = PaymentService::getCouponData($payment_type, $couponCheck, $isPackage, $computedAmount, $program, $participant['email']);
 
                     if ($couponData['status']) {
                         if ($isPackage) {
@@ -922,7 +1074,7 @@ class PaymentService
                         $couponData['isPackage'] = $isPackage;
 
                         $computedAmount = $couponData['total_due'] ?? $computedAmount;
-                        $couponTransaction = CouponService::initiateCoupon($couponData);
+                        $couponTransaction = PaymentService::initiateCoupon($couponData);
                     }
                 }
 
@@ -993,7 +1145,7 @@ class PaymentService
                 ]);
 
                 if (! empty($transaction->coupon_id) && isset($couponTransaction->id)) {
-                    CouponService::completeCoupon($couponTransaction);
+                    PaymentService::completeCoupon($couponTransaction);
                 }
             } else {
                 DB::rollBack();
@@ -1028,8 +1180,7 @@ class PaymentService
                 $data['transaction'] = $transaction;
                 $data['program'] = $program;
 
-                $controller = new Controller;
-                $controller->sendWelcomeMail($data);
+                app(EmailService::class)->sendEmail($data);
             }
 
             DB::commit();

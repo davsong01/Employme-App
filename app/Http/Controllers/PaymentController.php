@@ -16,7 +16,6 @@ use App\Models\GroupProgram;
 use Illuminate\Http\Request;
 use App\Models\PaymentThread;
 use App\Models\TempTransaction;
-use App\Services\CouponService;
 use App\Services\PaymentService;
 use App\Services\BlacklistService;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +23,6 @@ use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Redirect;
-use App\Http\Controllers\PaymentController;
 use Unicodeveloper\Paystack\Facades\Paystack;
 
 class PaymentController extends Controller
@@ -211,7 +209,7 @@ class PaymentController extends Controller
             $program = Program::find($request->pid);
         }
         
-        $couponData = CouponService::getCouponData($payment_type, $couponCheck, $isPackage, $request->price, $program, $request->email);
+        $couponData = PaymentService::getCouponData($payment_type, $couponCheck, $isPackage, $request->price, $program, $request->email);
         
         if(isset($couponData['status']) && $couponData['status'] == true){
             return response()->json([
@@ -360,7 +358,7 @@ class PaymentController extends Controller
         // $expectedAmount
         if ($couponCheck) {
             // Apply coupon to amount
-            $couponData = CouponService::getCouponData($type['type'], $couponCheck, $isPackage, $computedAmount, $training, $participant['email']);
+            $couponData = PaymentService::getCouponData($type['type'], $couponCheck, $isPackage, $computedAmount, $training, $participant['email']);
 
             if ($couponData['status']) {
                 if ($isPackage) {
@@ -375,7 +373,7 @@ class PaymentController extends Controller
 
                 $computedAmount = $couponData['total_due'] ?? $computedAmount;
 
-                $couponTransaction = CouponService::initiateCoupon($couponData);
+                $couponTransaction = PaymentService::initiateCoupon($couponData);
             }
         }
         
@@ -438,9 +436,9 @@ class PaymentController extends Controller
             $data['transaction'] = $transaction;
             $data['program'] = $training;
             
-            $this->sendWelcomeMail($data);
+            app(\App\Services\Emails\EmailService::class)->sendEmail($data);
             if ($request->payment_type == 'full' && $training->p_amount == 0) {
-                $this->sendWelcomeMail($data);
+                app(\App\Services\Emails\EmailService::class)->sendEmail($data);
                 
                 // Login User in
                 Auth::loginUsingId($data['user_id']);
@@ -507,28 +505,35 @@ class PaymentController extends Controller
     }
 
 
-    public function queryProcessor($transaction, $query_only = null){
-        $mode = $transaction->paymentMode;
-        
-        if(isset($mode) && !empty($mode)){
-            if($mode->processor == 'paystack'){
-                if(!empty($query_only)){
-                    $urlResponse = app('App\Http\Controllers\PaymentProcessor\PaystackController')->query($transaction, $query_only);
-                }else{
-                    $urlResponse = app('App\Http\Controllers\PaymentProcessor\PaystackController')->query($transaction);
-                }
-            }
-            
-            if ($mode->processor == 'coinbase') {
-                if (!empty($query_only)) {
-                    $urlResponse = app('App\Http\Controllers\PaymentProcessor\CoinbaseController')->query($transaction,$query_only);
-                } else {
-                    $urlResponse = app('App\Http\Controllers\PaymentProcessor\CoinbaseController')->query($transaction);
-                }
-            }
+    public function queryProcessor($transaction, $query_only = null, $modeOverride = null){
+        $mode = $modeOverride ?? data_get($transaction, 'paymentMode');
+        if (! $mode) {
+            $modeId = data_get($transaction, 'payment_mode') ?? data_get($transaction, 'provider');
+            $mode = $modeId ? PaymentMode::find($modeId) : null;
         }
-        // redirect away
-        return $urlResponse;
+
+        if (! $mode) {
+            return ['status' => false, 'message' => 'The selected payment method is unavailable.'];
+        }
+
+        if ($mode->processor === 'paystack') {
+            if ($transaction instanceof Request) {
+                $transaction->merge(['paymentMode' => $mode]);
+            }
+
+            return app('App\Http\Controllers\PaymentProcessor\PaystackController')->query($transaction, $query_only);
+        }
+
+        if ($mode->processor === 'coinbase') {
+            $url = app('App\Http\Controllers\PaymentProcessor\CoinbaseController')->query($transaction, $mode);
+            if (is_string($url) && $url !== '') {
+                return ['url' => $url, 'transaction_id' => data_get($transaction, 'transid'), 'status' => true];
+            }
+
+            return ['status' => false, 'message' => 'The payment provider could not start this payment.'];
+        }
+
+        return ['status' => false, 'message' => 'The selected payment method is not supported.'];
     }
     
     public function verifyProcessor($reference, $temp, $verify_only=false){
@@ -656,15 +661,15 @@ class PaymentController extends Controller
                         'admin_id'      => auth()->guard('admin')->user()->id ?? null,
                         'user_id'      => $transaction->user_id,
                         'payment_id'   => $transaction->id,
-                        'transaction_id' => self::getReference('PYTHRD'),
+                        'transaction_id' => PaymentService::getReference('PYTHRD'),
                         't_type'       => strtolower($transaction->t_type),
                         'parent_transaction_id' => $transaction->transid,
                         'amount'       => $transaction->amount,
                     ]);
                     
                     if (!empty($transaction->coupon_id)) {
-                        $couponTransaction = CouponService::getCouponTransactionFromTransaction($transaction);
-                        CouponService::completeCoupon($couponTransaction);
+                        $couponTransaction = PaymentService::getCouponTransactionFromTransaction($transaction);
+                        PaymentService::completeCoupon($couponTransaction);
                     }
                     $transaction->update([
                         'status' => 'complete',
@@ -700,7 +705,7 @@ class PaymentController extends Controller
                 $data['transaction'] = $transaction;
                 $data['program'] = $program;
                 
-                $this->sendWelcomeMail($data);
+                app(\App\Services\Emails\EmailService::class)->sendEmail($data);
 
                 // Login User in
                 Auth::loginUsingId($transaction->user_id);
@@ -797,7 +802,7 @@ class PaymentController extends Controller
         $allDetails['amount'] = $request->amount;
 
         if ($request->type == 'balance') {
-            $allDetails['balance_transaction_id'] = $this->getReference('USER_TOP_UP_BAL');
+            $allDetails['balance_transaction_id'] = PaymentService::getReference('USER_TOP_UP_BAL');
             $allDetails['transaction_id'] = $existingTransaction?->transid;
             $allDetails['invoice_id'] = $existingTransaction?->invoice_id;
             $allDetails['balance'] = ($existingTransaction?->balance ?? 0) - $request->amount;
@@ -824,10 +829,10 @@ class PaymentController extends Controller
                 $data['paymentStatus'] = 0;
             }
 
-            $allDetails['transaction_id'] = $existingTransaction->transid ?? $this->getReference('WLTUP');
-            $allDetails['invoice_id'] = $this->getInvoiceId();
+            $allDetails['transaction_id'] = $existingTransaction->transid ?? PaymentService::getReference('WLTUP');
+            $allDetails['invoice_id'] = PaymentService::getInvoiceId();
             $allDetails['balance'] = $balance;
-            $allDetails['transid'] = $this->getReference('USER_WALLET');
+            $allDetails['transid'] = PaymentService::getReference('USER_WALLET');
         }
 
         // $data['payment_type'] = 'Part';
@@ -878,7 +883,7 @@ class PaymentController extends Controller
             $data['name'] = resolveAuthUser()->name;
             $data['currency_symbol'] = $existingTransaction->currency_symbol;
             
-            $this->sendWelcomeMail($data);
+            app(\App\Services\Emails\EmailService::class)->sendEmail($data);
         }else{
             $user->programs()->attach($allDetails['program_id'], [
                 'amount' => $allDetails['amount'],
@@ -928,7 +933,7 @@ class PaymentController extends Controller
             $data['currency_symbol'] = $allDetails['currency_symbol'];
             
         
-            $this->sendWelcomeMail($data);
+            app(\App\Services\Emails\EmailService::class)->sendEmail($data);
         }
 
         if (isset($source) && $source == 'frontent-wallet') {
@@ -955,9 +960,10 @@ class PaymentController extends Controller
             $request['provider'] = $request->payment_mode;
             $request['email'] = resolveAuthUser()->email;
             
-            $response = $this->queryProcessor($request, [],'query-only');
+            $request->merge(['transid' => 'WALLET-'.now()->format('YmdHis').'-'.\Illuminate\Support\Str::random(8)]);
+            $response = $this->queryProcessor($request, true, $mode);
             
-            if ($response) {
+            if (is_array($response) && ($response['status'] ?? false) && ! empty($response['url']) && ! empty($response['transaction_id'])) {
                 $data = [
                     'amount' => abs($data['amount']),
                     'transaction_id' => $response['transaction_id'],
@@ -971,7 +977,7 @@ class PaymentController extends Controller
                
                 return redirect()->away($response['url']);
             } else {
-                return back()->with('error', 'Something went wrong, Kindly try a different payment method!');
+                return back()->with('error', is_array($response) ? ($response['message'] ?? 'Something went wrong, Kindly try a different payment method!') : 'Something went wrong, Kindly try a different payment method!');
             }
 
         }else{
@@ -980,10 +986,10 @@ class PaymentController extends Controller
                 'pop' => 'required|max:2048|image',
             ]);
 
-            $trans = $this->getInvoiceId();
+            $trans = PaymentService::getInvoiceId();
 
             if (!empty($request->pop)) {
-                $pop = $this->uploadImage($request->pop, 'pops');
+                $pop = app(\App\Services\UploadService::class)->uploadImage($request->pop, 'pops');
             }
 
             $data = [
@@ -1006,7 +1012,7 @@ class PaymentController extends Controller
             $data['participant_email'] = resolveAuthUser()->email;
             $data['realfilename'] = $pop;
 
-            $this->sendWelcomeMail($data);
+            app(\App\Services\Emails\EmailService::class)->sendEmail($data);
         }
         
         return back()->with('message', 'Payment logged, your account balance will be updated as soon as payment is confirmed');

@@ -43,6 +43,17 @@ Route::middleware(['admin.access'])->group(function () {
     
 
     Route::middleware(['auth.admin', 'impersonate.admin', 'permission'])->group(function () {
+        Route::get('assessment-gradebook', [\App\Http\Controllers\AssessmentGradebookController::class, 'index'])->name('admin.assessment.gradebook');
+        Route::get('assessment-marking/{program}/{participant}', [\App\Http\Controllers\AssessmentRecordController::class, 'marking'])->whereNumber('program')->whereNumber('participant')->name('admin.assessment.marking');
+        Route::post('assessment-marking/{program}/{participant}', [\App\Http\Controllers\AssessmentRecordController::class, 'saveMarking'])->whereNumber('program')->whereNumber('participant')->name('admin.assessment.marking.save');
+        Route::post('assessment-records/{program}/{participant}/{assessmentKey}/resits', [\App\Http\Controllers\AssessmentRecordController::class, 'authorizeResit'])->whereNumber('program')->whereNumber('participant')->name('admin.assessment.resits.authorize');
+        Route::post('assessment-records/{program}/{participant}/resits', [\App\Http\Controllers\AssessmentRecordController::class, 'authorizeResits'])->whereNumber('program')->whereNumber('participant')->name('admin.assessment.resits.bulk-authorize');
+        Route::post('assessment-records/{program}/{participant}/resits/revoke', [\App\Http\Controllers\AssessmentRecordController::class, 'revokeResits'])->whereNumber('program')->whereNumber('participant')->name('admin.assessment.resits.bulk-revoke');
+        Route::post('assessment-records/{program}/{participant}/{assessmentKey}/resits/{grant}/revoke', [\App\Http\Controllers\AssessmentRecordController::class, 'revokeResit'])->whereNumber('program')->whereNumber('participant')->whereNumber('grant')->name('admin.assessment.resits.revoke');
+        Route::post('assessment-records/{program}/{participant}/{assessmentKey}/score-selection', [\App\Http\Controllers\AssessmentRecordController::class, 'selectScore'])->whereNumber('program')->whereNumber('participant')->name('admin.assessment.outcomes.select');
+        Route::post('assessment-records/{program}/{participant}/{assessmentKey}/grade', [\App\Http\Controllers\AssessmentRecordController::class, 'grade'])->whereNumber('program')->whereNumber('participant')->name('admin.assessment.records.grade');
+        Route::get('assessment-records/{program}/{participant}', [\App\Http\Controllers\AssessmentRecordController::class, 'index'])->whereNumber('program')->whereNumber('participant')->name('admin.assessment.records.index');
+        Route::get('assessment-records/{program}/{participant}/{assessmentKey}', [\App\Http\Controllers\AssessmentRecordController::class, 'show'])->whereNumber('program')->whereNumber('participant')->name('admin.assessment.records.show');
         Route::get('/dashboard', [AdminController::class, 'index'])->name('admin.home');
         Route::resource('users', UserController::class);
         Route::get('users/{id}/evidence', [UserController::class, 'evidence'])->name('users.evidence');

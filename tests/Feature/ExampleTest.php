@@ -2,18 +2,16 @@
 
 namespace Tests\Feature;
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
+use App\Http\Middleware\WebAccessMiddleware;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
-    /**
-     * A basic test example.
-     */
-    public function test_the_application_returns_a_successful_response(): void
+    public function test_assessment_requires_participant_authentication(): void
     {
-        $response = $this->get('/');
-
-        $response->assertStatus(200);
+        // Site-wide settings are covered by the staging rehearsal; authentication
+        // must reject this request before an attempt or participant is queried.
+        $this->withoutMiddleware(WebAccessMiddleware::class);
+        $this->get('/assessment-attempts/1')->assertRedirect(route('login'));
     }
 }

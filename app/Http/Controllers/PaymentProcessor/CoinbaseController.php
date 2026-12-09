@@ -6,18 +6,16 @@ use App\Models\Settings;
 use Illuminate\Http\Request;
 use Illuminate\Support\facades\DB;
 use App\Http\Controllers\Controller;
-use Illuminate\Support\Facades\Session;
+use App\Models\TempTransaction;
+use App\Services\PaymentService;
 
 class CoinbaseController extends Controller
 {
     public function query($request, $mode){
         // Query Payment
         if (isset($request->user_program)) {
-            $request['transid'] = $this->getReference('CNBSE');
+            $request['transid'] = PaymentService::getReference('CNBSE');
             DB::table('program_user')->whereId($request->user_program)->update(['balance_transaction_id' => $request['transid']]);
-        } else {
-            $request['transid'] = $this->getReference('CNBSE');
-            $temp = $this->createTempDetails($request, $mode->id);
         }
 
         $logo = url('/').'/'.Settings::value('logo');
@@ -55,22 +53,18 @@ class CoinbaseController extends Controller
         curl_close($curl);
         $response = json_decode($response);
         
-        if (isset($response) && isset($response->data)) {
-            $temp->update(['payload' => json_encode($response->data)]);
-           
-            return $response->data->hosted_url;
-        } else {
-            return NULL;
+        if (! isset($response->data->hosted_url)) {
+            return null;
         }
- 
-        $result = json_decode($result);
-       
-        if(isset($result) && !empty($result)){
-            // Create temp details
-            return $result->data->authorization_url;
-        }else{
-            return NULL;
+
+        // PaymentController::redirectToGateway logs the TempTransaction before
+        // calling this processor. Update that same transaction with the charge
+        // payload instead of creating or replacing a transaction by email.
+        if ($request instanceof TempTransaction) {
+            $request->update(['payload' => json_encode($response->data)]);
         }
+
+        return $response->data->hosted_url;
     }
 
     public function verify($reference, $mode, $temp)

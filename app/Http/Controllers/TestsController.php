@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use App\Models\TempTransaction;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Redirect;
 
 class TestsController extends Controller
@@ -58,13 +59,9 @@ class TestsController extends Controller
             //  ENSURE PRE-TESTS ARE COMPLETED
             // ------------------------------------
             if ($program->hasmock == 1) {
-                $expected = Module::ClassTests($program->id)->count();
-
-                $completed = Mocks::where('program_id', $program->id)
-                    ->where('user_id', $userId)
-                    ->count();
-
-                if ($completed < $expected) {
+                $required = Module::ClassTests($program->id)->pluck('id');
+                $completed = Mocks::where('program_id', $program->id)->where('user_id', $userId)->whereIn('module_id', $required)->distinct()->pluck('module_id');
+                if ($required->diff($completed)->isNotEmpty()) {
                     return redirect('mocks?p_id=' . $program->id)
                         ->with('error', 'Sorry, you have to take all Pre Class Tests for this Training before you can access Post Class Tests');
                 }
@@ -73,20 +70,22 @@ class TestsController extends Controller
             // ------------------------------------
             //  ACTUAL MODULES LOAD
             // ------------------------------------
+            $nativeGrants = app(\App\Services\Assessments\ParticipantAssessmentService::class)->grantsFor((int) $program->id, (int) $userId);
             $modules = Module::with('questions')
                 ->where('program_id', $program->id)
                 ->where('computation_status', 1)
                 ->get()
-                ->reject(function ($module) use ($transaction) {
+                ->reject(function ($module) use ($transaction, $nativeGrants) {
                     $resitStatus = $this->getResitTrainingStatus($module->type, $transaction);
                     
                     // if resit not allowed and module inactive → hide
-                    return $resitStatus['status'] != 1 && $module->status == 0;
+                    return $resitStatus['status'] != 1 && !$nativeGrants->has('post:'.$module->id) && $module->status == 0;
                 });
             // ------------------------------------
             //  DECORATE MODULES
             // ------------------------------------
 
+            $active = app(\App\Services\Assessments\ParticipantAssessmentService::class)->activeFor((int) $program->id, (int) $userId);
             foreach ($modules as $module) {
                 $moduleCheck = Result::where('module_id', $module->id)
                     ->where('user_id', $userId)
@@ -109,6 +108,13 @@ class TestsController extends Controller
 
                 // Expiry date
                 $module->expiry = $expiry;
+                $activeAttempt = $active->get('post:'.$module->id);
+                $module->in_progress = (bool) $activeAttempt;
+                $module->active_attempt_id = $activeAttempt?->id;
+                $module->time_left_seconds = $activeAttempt?->deadline_at
+                    ? max(0, $activeAttempt->deadline_at->getTimestamp() - now()->getTimestamp())
+                    : null;
+                if ($nativeGrants->has('post:'.$module->id)) { $module->redo = 1; $module->expiry = $nativeGrants->get('post:'.$module->id)->expires_at; }
             }
 
             return view('dashboard.student.tests.index', compact('modules', 'i', 'program'));
@@ -125,176 +131,7 @@ class TestsController extends Controller
 
     public function store(Request $request)
     {
-        $program = Program::find($request->p_id);
-        if (checkRoleHas(['Student'])) {
-            $module = Module::findOrFail($request->mod_id);
-            abort_unless((int) $module->program_id === (int) $request->p_id, 404);
-            $program = $module->program;
-            if ($error = programPaymentRestrictionError($program, 'post_class_tests')) {
-                return back()->with('error', $error);
-            }
-        }
-        
-        $class_test_details = $request->except(['_token', 'mod_id', 'id', 'prefix__']);
-        $resit = false;
-
-        if (sizeof($class_test_details) < 2) {
-            return back()->with('error', 'You must answer at least 1 question');
-        };
-
-        $certification_test_details = $request->except(['_token', 'mod_id', 'id', 'p_id', 'prefix__']);
-        
-        foreach ($certification_test_details as $key => $value) {
-            if ((!isset($certification_test_details[$key]))) {
-                return back()->with('error', 'You must answer at least 1 question');
-            };
-
-            if (str_word_count($certification_test_details[$key]) > 500) {
-                return back()->with('error', 'Maximum number of words allowed for each question is 500, please try again');
-            };
-        }
-
-        $check = Result::where('user_id', resolveAuthUser()->id)->where('module_id', $request->mod_id)->first();
-        $module ??= Module::findOrFail($request->mod_id);
-        
-        $transaction = Transaction::select('id', 'training_result', 'training_result_histories', 'user_id', 'program_id')
-        ->where('program_id', $request->p_id)
-            ->where('user_id', resolveAuthUser()->id)
-            ->first();
-        
-        $resitStatus = $this->getResitTrainingStatus($module->type, $transaction);
-        
-        // Get Resit Status
-        if($check && ($resitStatus['status'] == 0 || $resitStatus['status'] == 2)){
-            return back()->with('error', 'You have already taken this test, Please click "Post Class Tests" on the left navigation bar to take an available test!');
-        }
-        
-        if ($resitStatus['status'] == 1 && $module->type == 'Certification Test') {
-            if(isset($resitStatus['expiry'])){
-                $parsedDate = \Carbon\Carbon::parse($resitStatus['expiry']);
-
-                if(now() > $parsedDate){
-                    return back()->with('error', 'The resit period for this test elapsed on: ' .$parsedDate.'. Please contact an administrator!');
-                }
-            }
-
-            if(!$check){
-                $check = $this->createResult($module, $certification_test_details);
-                $check->update([
-                    'certification_test_details' => json_encode($certification_test_details),
-                    'redo_test' => 2
-                ]);
-            }
-            
-            // End redo test
-            $data["certification_test_resit_status"] = 2;
-            $data["certification_test_resit_expiry"] = NULL;
-            $data["last_updated_at"] = now();
-
-            $email = Settings::select('OFFICIAL_EMAIL')->first()->value('OFFICIAL_EMAIL');
-
-            if(!empty($transaction->training_result->certification_test_resit_enabled_by_id)){
-                $user = User::select('id','name','email')->where('id', $transaction->training_result->certification_test_resit_enabled_by_id )->first();
-                
-                if($user){
-                    $email = $user->email;
-                }
-            }
-            
-            udateTrainingResult($transaction->program_id, $transaction->user_id, $data);
-
-            $details['subject'] = 'Test Re-write successful';
-            $details['email'] = $email;
-            $details['content'] = 'Hello, <br><br>'.resolveAuthUser()->name.'('.resolveAuthUser()->email.') has completed a rewrite of certification test for <strong>'.$program->p_name.'</strong> training. <br><br>Please proceed to grade accordingly. <br><br>Thanks' ;
-            $details['type'] = 'bulk';
-            
-            $this->sendGenericEmail($details);
-        } else {
-            if($resitStatus['status'] == 1 && $module->type == 'Class Test'){
-                if (isset($resitStatus['expiry'])) {
-                    $parsedDate = \Carbon\Carbon::parse($resitStatus['expiry']);
-                    
-                    if (now() > $parsedDate) {
-                        return back()->with('error', 'the resit period for this test elapsed on: ' . $parsedDate . '. Please contact an administrator!');
-                    }else{
-                        if ($check) {
-                            return back()->with('error', 'You have already taken this test, Please click "Post Class Tests" on the left navigation bar to take an available test!');
-                        }
-                    }
-
-                    $resit = true;
-                }
-            }
-
-            $questions = $module->questions->toArray();
-            $no_of_questions = count($questions);
-            $score = 0;
-
-            if ($module->type == 'Certification Test') {
-                try {
-                    $result = $this->createResult($module, $certification_test_details);
-                } catch (\Illuminate\Database\QueryException $ex) {
-                    if ($ex->errorInfo[1] == 1062) { // MySQL duplicate entry code
-                        return back()->with(
-                            'error',
-                            'You have already taken this test. Please click "Post Class Tests" on the left navigation bar to take an available test.'
-                        );
-                    }
-                    return back()->with('error',  'Something went wrong, please try again');
-                }
-            } elseif ($module->type == 'Class Test') {
-                foreach ($questions as $question) {
-                    $question_id = $question['id'];
-                    if ($request[$question_id] == $question['correct']) {
-                        $score = $score + 1;
-                    } else {
-                        $score;
-                    }
-                }
-
-                try {
-                    if ($module->type == 'Class Test') {
-                        $result = $this->createResult($module, $class_test_details, $score);
-                    }
-                } catch (\Illuminate\Database\QueryException $ex) {
-                    if ($ex->errorInfo[1] == 1062) { // MySQL duplicate entry code
-                        return back()->with(
-                            'error',
-                            'You have already taken this test. Please click "Post Class Tests" on the left navigation bar to take an available test.'
-                        );
-                    }
-
-                    return back()->with('error', 'Something went wrong, please try again.');
-                }
-            }
-        }
-
-        // Update training result
-        $data["last_updated_at"] = now();
-
-        if($resit){
-            $expectedResultCount = Module::where('program_id', $transaction->program_id)->where('computation_status', 1)->where('type',0)->count();
-
-            $resultCount = Result::where('program_id', $transaction->program_id)
-            ->where('user_id', $transaction->user_id)
-            ->whereNotNull('class_test_details')
-            ->distinct()
-            ->count('module_id');
-
-            if ($expectedResultCount == $resultCount) {
-                $data["class_test_resit_status"] = 2;
-                $data["class_test_resit_expiry"] = NULL;
-            }
-
-            if($result){
-                $result->update(['redo_test' => 2]);
-            }
-        }
-        
-        udateTrainingResult($transaction->program_id, $transaction->user_id, $data);
-        session()->forget('exam_timer:' . resolveAuthUser()->id . ':' . $request->p_id . ':' . $request->mod_id);
-
-        return Redirect::to('userresults?p_id=' . $program->id);
+        abort(409, 'This test form has been replaced. Open the test again to start or resume a recorded attempt.');
     }
 
     public function createResult($module, $details, $score = 0){
@@ -375,95 +212,112 @@ class TestsController extends Controller
 
             $results = Result::with('module')->where('user_id', resolveAuthUser()->id)->whereProgramId($program->id)->orderBy('module_id', 'DESC')->get();
 
-            $cert_score = Result::where('user_id', resolveAuthUser()->id)->whereProgramId($program->id)->sum('certification_test_score');
-
-            //If cert score is 0 or less, it is recorded as processing
-
-            foreach ($results as $result) {
-                $result['certification_test_score'] =  $cert_score;
+            if (app(\App\Services\Assessments\ParticipantAssessmentService::class)->ready()) {
+                $attempts = \App\Models\AssessmentAttempt::where('user_id', resolveAuthUser()->id)->whereNotNull('source_key')->get()->keyBy('source_key');
+                foreach ($results as $result) {
+                    $key = app(\App\Services\Assessments\LegacyAssessmentCatalog::class)->submissionKey('results:'.$result->id, $result->toArray());
+                    $result->setRelation('recordedAttempt', $attempts->get($key));
+                }
             }
 
             $mock_results = Mocks::with('module')->where('user_id', resolveAuthUser()->id)->whereProgramId($program->id)->orderBy('module_id', 'DESC')->get();
 
-            return view('dashboard.student.tests.result', compact('results', 'i', 'program', 'mock_results', 'hasmock'));
+            $assessment_summary = Transaction::where('program_id', $program->id)->where('user_id', resolveAuthUser()->id)->first()?->training_result;
+            $cert_score = $assessment_summary->certification_test_score ?? $results->sum('certification_test_score');
+            return view('dashboard.student.tests.result', compact('results', 'i', 'program', 'mock_results', 'hasmock', 'cert_score', 'assessment_summary'));
         }
     }
 
 
     public function show($id, Request $request)
     {
-        if (checkRoleHas(['Student'])) {
-            $program = Program::findOrFail($request->p_id);
-            if ($error = programPaymentRestrictionError($program, 'post_class_tests')) {
-                return back()->with('error', $error);
-            }
-        }
-        $questions = Question::with('module')->where('module_id', $id)->get();
-        $i = 1;
-        
-        //check if registered module
-        $questionsarray = $questions->toArray();
-        if ($questionsarray[0]['module']['program_id'] <> $request->p_id) {
-            return abort(404);
-        };
-
-        $module_type = Module::where('id', $id)->value('type');
-        $timerKey = 'exam_timer:' . resolveAuthUser()->id . ':' . $request->p_id . ':' . $id;
-        $timerState = session($timerKey, []);
-        $startedAt = data_get($timerState, 'started_at');
-        $expiresAt = data_get($timerState, 'expires_at');
-        $now = now()->timestamp;
-
-        foreach ($questions as $question) {
-            $program_name = $question->module->program->p_name;
-            $program = $question->module->program()->first();
-            $time = $question->module->time;
-            $module_title = $question->module->title;
-        }
-
-        if (empty($startedAt) || empty($expiresAt)) {
-            $startedAt = $now;
-            $expiresAt = $now + ((int) $time * 60);
-
-            session()->put($timerKey, [
-                'started_at' => $startedAt,
-                'expires_at' => $expiresAt,
-            ]);
-        }
-
-        $remainingSeconds = max(0, $expiresAt - $now);
-
-        if ($module_type == 'Class Test') {
-            return view('dashboard.student.tests.quizz', compact('questions', 'i', 'program', 'program_name', 'module_title', 'time', 'remainingSeconds'));
-        }
-        if ($module_type == 'Certification Test') {
-            return view('dashboard.student.tests.certification', compact('questions', 'i', 'program', 'program_name', 'module_title', 'time', 'remainingSeconds'));
-        }
+        return app(ParticipantAssessmentController::class)->instructions($request, (int) $id, 'post', app(\App\Services\Assessments\ParticipantAssessmentService::class));
     }
 
     public function userResultComments(Request $request, $id)
     {
-        $comments = Result::where('id', $id)->first();
-        $program = Program::find($request->p_id);
-        return view('dashboard.student.tests.result_comments', compact('comments', 'id', 'program'));
+        $comments = Result::where('id', $id)->where('user_id', resolveAuthUser()->id)->firstOrFail();
+        abort_unless((int) $request->p_id === (int) $comments->program_id, 404);
+        $program = Program::findOrFail($comments->program_id);
+        $feedbackGroups = collect();
+        $attempts = Schema::hasTable('assessments') && Schema::hasTable('assessment_attempts') && Schema::hasTable('assessment_score_changes')
+            ? \App\Models\AssessmentAttempt::with(['assessment', 'scoreChanges'])
+                ->where('user_id', $comments->user_id)
+                ->whereHas('assessment', fn ($query) => $query->where('program_id', $comments->program_id)
+                    ->where('phase', 'post')->whereIn('category', ['certification', 'email', 'role_play']))
+                ->get()
+            : collect();
+        $linkedResultIds = $attempts->where('legacy_result_table', 'results')->pluck('legacy_result_id')->filter()->all();
+
+        foreach ($attempts->groupBy('assessment_id') as $assessmentAttempts) {
+            $attempt = $assessmentAttempts->where('status', 'marked')->sortByDesc('attempt_number')->first()
+                ?? $assessmentAttempts->sortByDesc('attempt_number')->first();
+            if (! $attempt) {
+                continue;
+            }
+            $change = $attempt->scoreChanges->sortByDesc('changed_at')->first();
+            $legacyRow = $attempt->legacy_result_table === 'results' && $attempt->legacy_result_id
+                ? Result::whereKey($attempt->legacy_result_id)->where('user_id', $comments->user_id)->where('program_id', $comments->program_id)->first()
+                : null;
+            $graderFeedback = $attempt->feedback ?: ($legacyRow?->grader_comment ?? null);
+            $facilitatorFeedback = $change?->context['new_facilitator_feedback']
+                ?? $legacyRow?->facilitator_comment;
+            if (trim(strip_tags((string) $graderFeedback)) === '' && trim(strip_tags((string) $facilitatorFeedback)) === '') {
+                continue;
+            }
+            $category = $attempt->assessment->category;
+            $title = $category === 'certification'
+                ? 'Certification test · '.$attempt->assessment->title
+                : $attempt->assessment->title;
+            $feedbackGroups->push(['title' => $title, 'category' => $category,
+                'grader_feedback' => $graderFeedback, 'facilitator_feedback' => $facilitatorFeedback]);
+        }
+
+        // Retain comments from pre-migration result rows that do not have a linked attempt yet.
+        $legacyRows = Result::where('program_id', $comments->program_id)->where('user_id', $comments->user_id)
+            ->whereNotIn('id', $linkedResultIds)->with('module')->get();
+        foreach ($legacyRows as $row) {
+            $graderFeedback = $row->grader_comment;
+            $facilitatorFeedback = $row->facilitator_comment;
+            if (trim(strip_tags((string) $graderFeedback)) === '' && trim(strip_tags((string) $facilitatorFeedback)) === '') {
+                continue;
+            }
+            $labels = [];
+            if ($row->certification_test_score !== null || $row->module?->type === 'Certification Test') {
+                $labels[] = 'Certification test'.($row->module?->title ? ' · '.$row->module->title : '');
+            }
+            if ($row->email_test_score !== null) {
+                $labels[] = 'Email exercise';
+            }
+            if ($row->role_play_score !== null) {
+                $labels[] = 'Role play';
+            }
+            if ($row->crm_test_score !== null) {
+                $labels[] = 'CRM assessment';
+            }
+            foreach (array_unique($labels ?: ['Assessment feedback']) as $title) {
+                $feedbackGroups->push(['title' => $title, 'category' => 'legacy',
+                    'grader_feedback' => $graderFeedback, 'facilitator_feedback' => $facilitatorFeedback]);
+            }
+        }
+
+        // Older score entry stored combined certification feedback in the program summary.
+        $summaryValue = Transaction::where('program_id', $comments->program_id)->where('user_id', $comments->user_id)->value('training_result');
+        $summary = is_string($summaryValue) ? (json_decode($summaryValue, true) ?? []) : (array) ($summaryValue ?? []);
+        $summaryGrader = $summary['certification_grader_comment'] ?? null;
+        $summaryFacilitator = $summary['certification_facilitator_comment'] ?? null;
+        if (($summaryGrader || $summaryFacilitator) && ! $feedbackGroups->contains(fn ($group) => $group['category'] === 'certification')) {
+            $feedbackGroups->push(['title' => 'Certification test · program feedback', 'category' => 'certification',
+                'grader_feedback' => $summaryGrader, 'facilitator_feedback' => $summaryFacilitator]);
+        }
+
+        return view('dashboard.student.tests.result_comments', compact('comments', 'id', 'program', 'feedbackGroups'));
     }
 
-    public function retakeTest(Request $request, Module $module){
-        // $results = Result::where('module_id', $module->id)->whereProgramId(request()->get('p_id'))->where('user_id', resolveAuthUser()->id)->get();
-        $details = certificationStatus(request()->get('p_id'), resolveAuthUser()->id);
-        $results = $details['results'];
-        
-        if (!$details || $details['status'] == 'CERTIFIED') {
-            return back()->with('error', 'You are already certified for this training');
-        }
-        
-        foreach($results as $result){
-            $history = app('App\Http\Controllers\Admin\ResultController')->createResultThread($result);
-            $result->delete();
-            
-            return Redirect::to('tests?p_id=' . request()->get('p_id'));
-        }
-
+    public function retakeTest(Request $request, Module $module)
+    {
+        // GET only opens instructions. Eligibility is checked when Start is explicitly posted.
+        return redirect()->route('participants.tests.show', ['test' => $module->id, 'p_id' => $request->p_id, 'repeat' => 1]);
     }
 
     public function edit($id)
