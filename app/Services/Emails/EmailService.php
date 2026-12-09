@@ -5,7 +5,7 @@ namespace App\Services\Emails;
 use App\Mail\GenericEmail;
 use App\Models\Settings;
 use App\Services\Emails\EmailContentService;
-use Barryvdh\DomPDF\PDF;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
@@ -29,7 +29,7 @@ class EmailService
         unset($data['pdf']);
 
         if ($pdf === null && ! empty($transaction?->invoice_id)) {
-            $pdf = PDF::loadView('emails.printreceipt', compact('transaction'));
+            $pdf = Pdf::loadView('emails.printreceipt', compact('transaction'));
         }
 
         if (($data['type'] ?? null) === 'pop' && empty($data['attachments']) && ! empty($data['pop'])) {
