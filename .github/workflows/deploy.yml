@@ -27,6 +27,7 @@ jobs:
             git stash
             git pull origin development
             # rm -rf packages/certificate-generation/.git
+            rm -rf ../vendor/cbt && cp -R public/vendor/cbt ../vendor/cbt
             # php artisan db:seed --force --class="Database\\Seeders\\BackfillLegacyProgramUserTransactionsSeeder"
             # composer install --no-interaction --no-dev --prefer-dist --optimize-autoloader
             php artisan migrate --force
