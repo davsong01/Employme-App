@@ -26,13 +26,39 @@ class AssessmentModalMarking
             $record = null;
             $notice = null;
             if ($definition['delivery'] === 'online') {
-                $latest = isset($definition['assessment_id']) ? AssessmentAttempt::where('assessment_id', $definition['assessment_id'])
-                    ->where('user_id', $enrolment->user_id)->where('status', '<>', 'voided')->orderByDesc('attempt_number')->first() : null;
-                $record = $latest ? $records->first(fn ($item) => ($item['mark_reference'] ?? $item['reference']) === 'attempt:'.$latest->id)
-                    : $records->first(fn ($item) => str_starts_with($item['reference'], 'results:'));
-                $reference = $record['mark_reference'] ?? $record['reference'] ?? null;
+                $attempts = isset($definition['assessment_id'])
+                    ? AssessmentAttempt::where('assessment_id', $definition['assessment_id'])->where('user_id', $enrolment->user_id)
+                        ->where('status', '<>', 'voided')->orderByDesc('attempt_number')->get()
+                    : collect();
+                $markableAttempt = $attempts->first(fn ($attempt) => in_array($attempt->status, ['marked', 'awaiting_marking'], true));
+                $latestAttempt = $attempts->first();
+                $markableRecord = $markableAttempt
+                    ? $records->first(fn ($item) => ($item['mark_reference'] ?? $item['reference']) === 'attempt:'.$markableAttempt->id)
+                    : null;
+                $legacyRecord = $records->filter(fn ($item) => preg_match('/^results:\d+$/', $item['reference']))
+                    ->sortByDesc(fn ($item) => (int) substr($item['reference'], strlen('results:')))->first();
+
+                if ($markableRecord) {
+                    $record = $markableRecord;
+                    $reference = 'attempt:'.$markableAttempt->id;
+                } elseif ($legacyRecord) {
+                    // Older submitted results remain markable even if a newer native
+                    // attempt is still in progress. Attempt history is never deleted.
+                    $record = $legacyRecord;
+                    $reference = $legacyRecord['reference'];
+                } else {
+                    $record = $latestAttempt
+                        ? $records->first(fn ($item) => ($item['mark_reference'] ?? $item['reference']) === 'attempt:'.$latestAttempt->id)
+                        : null;
+                    $reference = null;
+                    if ($latestAttempt && $latestAttempt->status === 'in_progress') {
+                        $notice = 'This test is still in progress. Score entry will be available after the participant submits it.';
+                    } elseif ($latestAttempt && $latestAttempt->status === 'awaiting_assessment') {
+                        $notice = 'This resit is awaiting facilitator score entry. Open its history to review the authorization.';
+                    }
+                }
                 if (! $reference) {
-                    $notice = 'No certification submission is available for marking.';
+                    $notice ??= 'No submitted certification attempt is available for marking.';
                 }
             }
             $form = null;
@@ -43,7 +69,7 @@ class AssessmentModalMarking
                     if ($exception->getStatusCode() !== 409) {
                         throw $exception;
                     }
-                    $notice = 'This assessment is not currently available for score entry. Review its history.';
+                    $notice = $exception->getMessage() ?: 'This assessment is not currently available for score entry. Review its history.';
                 }
             }
             $entries[] = ['definition' => $definition, 'form' => $form, 'record' => $record,

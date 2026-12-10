@@ -114,8 +114,9 @@ class AssessmentMarkingService
         $query = $model::whereKey($match[2])->where('program_id', $enrolment->program_id)
             ->where('user_id', $enrolment->user_id)->where('module_id', $definition['module_id']);
         $row = ($lock ? $query->lockForUpdate() : $query)->firstOrFail();
-        // A certification resit may reuse a result row. Its answer set identifies the submission.
-        abort_if((int) $row->redo_test === 1, 409, 'A resit is in progress. This submission cannot be marked.');
+        // `redo_test` is a legacy row flag and can remain set after an old resit flow.
+        // Active resits are represented by assessment attempts and grants; the flag alone
+        // must not prevent staff from marking this saved submission.
         $answers = $row->certification_test_details ?? $row->class_test_details;
         $field = $definition['category'] === 'class_test' ? 'class_test_score' : 'certification_test_score';
 
