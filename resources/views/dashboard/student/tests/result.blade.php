@@ -213,8 +213,8 @@
                     $module = $result->module;
                     $showComments = (isset($result->grader_comment) && !empty($result->grader_comment)) || (isset($result->facilitator_comment) && !empty($result->facilitator_comment));
                     $scoreColor = $result->module->type == 'Class Test'
-                        ? (in_array($result->redo_test, [0, 2]) ? 'accent-green' : 'accent-red')
-                        : (($result->certification_test_score ?? 0) > 0 && in_array($result->redo_test, [0, 2]) ? 'accent-green' : 'accent-red');
+                        ? (($result->recordedAttempt?->status === 'marked' || $result->class_test_score !== null) ? 'accent-green' : 'accent-red')
+                        : (($result->recordedAttempt?->status === 'marked' || ($result->certification_test_score ?? 0) > 0) ? 'accent-green' : 'accent-red');
                 @endphp
 
                 <div class="col-md-6 col-xl-4">
@@ -246,9 +246,9 @@
                                 <div class="score-label">Post Class Test Score</div>
                                 <div class="score-value {{ $scoreColor }}">
                                     @if($module->type == 'Class Test')
-                                        {{ in_array($result->redo_test, [0, 2]) ? $result->class_test_score . '/' . ($result->recordedAttempt?->assessment_snapshot['max_score'] ?? $module->noofquestions) : 'Processing' }}
+                                        {{ ($result->recordedAttempt?->status === 'marked' || $result->class_test_score !== null) ? $result->class_test_score . '/' . ($result->recordedAttempt?->assessment_snapshot['max_score'] ?? $module->noofquestions) : 'Processing' }}
                                     @else
-                                        {{ (($result->recordedAttempt ? $result->recordedAttempt->status === 'marked' : $result->certification_test_score > 0) && in_array($result->redo_test, [0, 2])) ? $result->certification_test_score . '/' . $program->scoresettings->certification : 'Processing' }}
+                                        {{ ($result->recordedAttempt ? $result->recordedAttempt->status === 'marked' : $result->certification_test_score > 0) ? $result->certification_test_score . '/' . $program->scoresettings->certification : 'Processing' }}
                                     @endif
                                 </div>
                             </div>

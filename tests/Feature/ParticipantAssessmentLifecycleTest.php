@@ -328,7 +328,7 @@ class ParticipantAssessmentLifecycleTest extends AssessmentDatabaseTestCase
             'certification_test_resit_status' => 1, 'certification_test_resit_expiry' => $expiry->toDateTimeString(),
         ])]);
         DB::table('results')->insert(['program_id' => 12, 'user_id' => 34, 'module_id' => 7,
-            'certification_test_details' => '{"71":"Previous"}', 'certification_test_score' => 5, 'redo_test' => 1]);
+            'certification_test_details' => '{"71":"Previous"}', 'certification_test_score' => 5]);
         $attempt = $this->start(7);
         $this->assertEquals($expiry, $attempt->deadline_at);
         $submitted = $this->service()->saveAnswers($attempt, [71 => 'New response'], 0, true);

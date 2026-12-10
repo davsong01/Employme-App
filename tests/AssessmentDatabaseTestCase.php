@@ -75,7 +75,6 @@ abstract class AssessmentDatabaseTestCase extends TestCase
                 $t->integer('crm_test_score')->nullable();
                 $t->dateTime('submitted_on')->nullable();
                 if ($table !== 'mocks') {
-                    $t->integer('redo_test')->default(0);
                     $t->text('grader_comment')->nullable();
                     $t->text('facilitator_comment')->nullable();
                 }

@@ -198,7 +198,7 @@ class ResultController extends Controller
     //     $result_id = $modid;
     //     $program = Program::select('id', 'p_name')->with('scoresettings')->whereId($request->pid)->first();
 
-    //     $user_results = Result::with(['user', 'module', 'threads'])->where('user_id', $uid)->whereProgramId($modid)->where('certification_test_details', '<>', NULL)->where('redo_test', 0)->get();
+    //     $user_results = Result::with(['user', 'module', 'threads'])->where('user_id', $uid)->whereProgramId($modid)->where('certification_test_details', '<>', NULL)->get();
     //     $i = 1;
     //     $details['certification_score'] = 0;
     //     $details['email_test_score'] = 0;

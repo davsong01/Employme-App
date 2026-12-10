@@ -120,6 +120,12 @@ class AssessmentRecordController extends Controller
         $selectionAvailable = app(AssessmentOutcomeService::class)->ready() && $marking->canSelectOutcome(resolveAuthUser(), $definition);
         $assessmentId = $definition['assessment_id'] ?? null;
         $grants = $resits->ready() && $assessmentId ? AssessmentResitGrant::where('assessment_id', $assessmentId)->where('user_id', $participant)->latest('id')->get() : collect();
+        $grantsById = $grants->keyBy('id');
+        $records = $records->map(function ($record) use ($grantsById) {
+            $record['resit_grant'] = ! empty($record['resit_grant_id']) ? $grantsById->get($record['resit_grant_id']) : null;
+
+            return $record;
+        });
         $outcome = app(AssessmentOutcomeService::class)->ready() && $assessmentId ? AssessmentOutcome::with('changes')->where('assessment_id', $assessmentId)->where('user_id', $participant)->first() : null;
         $candidates = $assessmentId ? Assessment::findOrFail($assessmentId)->attempts()->where('user_id', $participant)->where('status', 'marked')->whereNotNull('score')->orderByDesc('attempt_number')->get() : collect();
         $legacyDataIssues = app(\App\Services\Assessments\AssessmentDataGuard::class)->issues($enrolment, $definition['phase']);

@@ -64,7 +64,7 @@ class ParticipantAssessmentService
         $selfRepeat = $repeat && $existing && $module->type === 'Class Test' && (int) $module->allow_test_retake === 1
             && ($summary['total_score'] ?? 0) < ($program->scoresettings?->passmark ?? 0);
         abort_if($repeat && ! $selfRepeat, 403, 'A repeat is not available for this module.');
-        abort_if($existing && ! $selfRepeat && ! $explicit && ! ($grant && (int) $existing->redo_test === 1), 409, 'This test has already been submitted.');
+        abort_if($existing && ! $selfRepeat && ! $grant, 409, 'This test has already been submitted.');
 
         return ['resit' => $grant, 'grant_expiry' => $expiry, 'self_repeat' => (bool) $selfRepeat, 'grant' => $explicit];
     }
@@ -137,12 +137,6 @@ class ParticipantAssessmentService
             $deadline = $minutes > 0 ? now()->addMinutes($minutes) : null;
             if ($eligibility['grant_expiry'] && (! $deadline || $deadline->gt($eligibility['grant_expiry']))) {
                 $deadline = $eligibility['grant_expiry'];
-            }
-            if ($eligibility['self_repeat'] && ! app(AssessmentResitService::class)->ready()) {
-                $row = Result::where('program_id', $program->id)->where('module_id', $module->id)->where('user_id', $actor->id)->lockForUpdate()->firstOrFail();
-                // Preserve the original before marking the row as being rewritten.
-                app(\App\Http\Controllers\Admin\ResultController::class)->createResultThread($row);
-                $row->update(['redo_test' => 1]);
             }
             $grant = $eligibility['grant'];
             if ($eligibility['self_repeat'] && app(AssessmentResitService::class)->ready()) {
@@ -257,13 +251,10 @@ class ParticipantAssessmentService
         $query = $model::where('program_id', $snapshot['program_id'])->where('module_id', $snapshot['module_id'])->where('user_id', $attempt->user_id);
         $row = $query->lockForUpdate()->first();
         if ($row) {
-            abort_unless($attempt->resit_grant_id || ($snapshot['phase'] === 'post' && (int) $row->redo_test === 1 && ($snapshot['resit'] || $snapshot['self_repeat'])), 409, 'A submission already exists. Contact an administrator.');
+            abort_unless($attempt->resit_grant_id || ($snapshot['phase'] === 'post' && ($snapshot['resit'] || $snapshot['self_repeat'])), 409, 'A submission already exists. Contact an administrator.');
         }
         $category = $snapshot['category'];
         $attributes = ['program_id' => $snapshot['program_id'], 'module_id' => $snapshot['module_id'], 'user_id' => $attempt->user_id];
-        if ($snapshot['phase'] === 'post') {
-            $attributes['redo_test'] = ($snapshot['resit'] || $snapshot['self_repeat']) ? 2 : 0;
-        }
         if ($category === 'class_test') {
             $score = collect($snapshot['questions'])->filter(fn ($question) => ($attempt->answers[$question['id']] ?? null) === $question['correct'])->count();
             $attributes += ['class_test_details' => json_encode($attempt->answers ?: (object) []), 'class_test_score' => $score];

@@ -51,18 +51,7 @@ class AssessmentResitService
             }
             $reference = $row->getTable().':'.$row->id;
         }
-        try {
-            $source = app(AssessmentMarkingService::class)->prepare($enrolment, $definition, $reference);
-        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
-            if ($exception->getStatusCode() !== 409 || ! isset($row) || (int) $row->redo_test !== 1) {
-                throw $exception;
-            }
-            // Preserve the last submission even when a legacy category resit left its row flagged.
-            $source = ['key' => app(LegacyAssessmentCatalog::class)->submissionKey($reference, $row->toArray()),
-                'score' => $definition['category'] === 'class_test' ? $row->class_test_score : $row->certification_test_score,
-                'feedback' => trim(strip_tags(($row->grader_comment ?? '')."\n".($row->facilitator_comment ?? ''))) ?: null,
-                'answers' => json_decode($row->certification_test_details ?? $row->class_test_details ?? '{}', true), 'row' => $row];
-        }
+        $source = app(AssessmentMarkingService::class)->prepare($enrolment, $definition, $reference);
         $existing = AssessmentAttempt::where('source_key', $source['key'])->first();
         if ($existing) {
             return $existing;

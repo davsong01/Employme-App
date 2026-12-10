@@ -102,9 +102,7 @@ class TestsController extends Controller
                 // Redo allowed?
                 $module->redo = ($moduleCheck &&
                     $resitStatus['status'] == 1 &&
-                    $expiry > now())
-                    ? ($moduleCheck->redo_test ?? 0)
-                    : 0;
+                    $expiry > now()) ? 1 : 0;
 
                 // Expiry date
                 $module->expiry = $expiry;
