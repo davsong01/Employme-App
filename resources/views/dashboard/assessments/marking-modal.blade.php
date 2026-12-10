@@ -26,8 +26,8 @@
             @if($entry['definition']['category'] === 'certification')
             <section class="mt-4">
                 <h4 class="h5 text-danger">Certificate Test Submission</h4>
-                <p>Please go through this user's attempt and grade the user with the grade box below.</p>
                 @if($entry['record'])
+                <p>Please go through this user's attempt and grade the user with the grade box below.</p>
                     @foreach($entry['record']['answers'] as $questionId => $answer)
                         @if(is_numeric($questionId))
                         <div class="border rounded p-3 mb-3">
