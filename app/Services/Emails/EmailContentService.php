@@ -38,7 +38,7 @@ class EmailContentService
         if ($event === 'resit_authorized') {
             $deadline = self::formatEmailDate($payload['deadline'] ?? null);
             $content = "<p>Dear {$name},</p><p>Your resit has been authorized for <strong>{$title}</strong> in {$program}.</p>";
-            $content .= '<p>Please complete the assessment by <strong>' . e($deadline) . '</strong>.</p>';
+            $content .= '<p>Please complete the assessment on or before: <strong>' . e($deadline) . '</strong>.</p>';
             $content .= "<p>Your previous attempts and marks remain in History.</p>";
             return compact('subject', 'content');
         }
