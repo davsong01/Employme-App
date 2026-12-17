@@ -158,4 +158,41 @@ class EmailLoggingTest extends TestCase
         $this->assertTrue($this->send());
         Mail::assertSent(GenericEmail::class);
     }
+    public function test_saved_edits_are_used_for_resend_and_create_a_separate_log(): void
+    {
+        Mail::fake();
+        $log = EmailLog::create([
+            'recipient' => 'participant@example.com', 'subject' => 'Original subject',
+            'content' => '<p>Original</p>', 'type' => 'assessment_lifecycle',
+            'status' => 'sent', 'sent_at' => now(), 'attachments' => [],
+        ]);
+        $controller = app(\App\Http\Controllers\Admin\EmailLogController::class);
+        $request = \Illuminate\Http\Request::create('/', 'PATCH', [
+            'subject' => 'Updated subject', 'content' => '<p>Updated content</p>',
+        ]);
+        $controller->update($request, $log);
+        $controller->resend($log->fresh(), app(EmailService::class));
+        Mail::assertSent(GenericEmail::class, fn ($mail) => $mail->emailSubject === 'Updated subject'
+            && $mail->htmlContent === '<p>Updated content</p>' && $mail->hasTo('participant@example.com'));
+        $this->assertSame(2, EmailLog::count());
+        $this->assertSame('sent', $log->fresh()->status);
+        $resend = EmailLog::latest('id')->first();
+        $this->assertSame('sent', $resend->status);
+        $this->assertSame('<p>Updated content</p>', $resend->content);
+    }
+
+    public function test_resend_is_blocked_when_original_attachment_is_unavailable(): void
+    {
+        Mail::fake();
+        $log = EmailLog::create([
+            'recipient' => 'participant@example.com', 'subject' => 'Receipt', 'content' => '<p>Receipt</p>',
+            'attachments' => [['filename' => 'E-receipt.pdf', 'mime' => 'application/pdf']],
+        ]);
+        $controller = app(\App\Http\Controllers\Admin\EmailLogController::class);
+        $response = $controller->resend($log, app(EmailService::class));
+        $this->assertStringContainsString('attachment', $response->getSession()->get('danger'));
+        $this->assertSame(1, EmailLog::count());
+        Mail::assertNothingSent();
+    }
+
 }

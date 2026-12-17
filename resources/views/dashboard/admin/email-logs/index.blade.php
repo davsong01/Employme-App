@@ -3,10 +3,11 @@
 @section('content')
 <div class="container-fluid">
     <div class="card"><div class="card-body">
+        @include('layouts.partials.alerts')
         <h4 class="card-title">Email Logs</h4>
         <div class="table-responsive">
             <table class="table table-striped align-middle">
-                <thead><tr><th>Date</th><th>Recipient</th><th>Subject / type</th><th>Provider</th><th>Status</th><th>Details</th></tr></thead>
+                <thead><tr><th>Date</th><th>Recipient</th><th>Subject / type</th><th>Provider</th><th>Status</th><th>Details</th><th>Actions</th></tr></thead>
                 <tbody>
                 @forelse($logs as $log)
                     <tr>
@@ -19,9 +20,16 @@
                             @if($log->errors)<pre class="text-wrap text-danger">{{ json_encode($log->errors, JSON_PRETTY_PRINT) }}</pre>@endif
                             <div style="white-space:pre-wrap; overflow-wrap:anywhere">{{ $log->content }}</div>
                         </details></td>
+                        <td>
+                            <a class="btn btn-sm btn-outline-primary mb-2" href="{{ route('admin.email-logs.edit', $log) }}">Edit content</a>
+                            <form method="POST" action="{{ route('admin.email-logs.resend', $log) }}" onsubmit="if (!confirm('Resend this email to its original recipient?')) return false; this.querySelector('button').disabled = true;">
+                                @csrf
+                                <button type="submit" class="btn btn-sm btn-primary">Resend</button>
+                            </form>
+                        </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="text-center">No email logs yet.</td></tr>
+                    <tr><td colspan="7" class="text-center">No email logs yet.</td></tr>
                 @endforelse
                 </tbody>
             </table>

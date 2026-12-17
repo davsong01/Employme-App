@@ -237,6 +237,7 @@ class EmailService
         $type = $data['type'] ?? '';
 
         return match ($type) {
+            'email_log_resend' => ['subject' => $data['subject'], 'content' => $data['content']],
             'bulk' => EmailContentService::bulkContent($data),
             'payment.from.toup', 'balance' => EmailContentService::paymentContent($data),
             'initial' => EmailContentService::initialPaymentContent($data),

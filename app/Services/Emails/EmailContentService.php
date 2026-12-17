@@ -8,7 +8,19 @@ class EmailContentService
 {
     public static function formatEmailDate($value): string
     {
-        return $value ? Carbon::parse($value)->timezone(config('app.timezone'))->format('d M Y, h:i A') : 'Not recorded';
+        if (! ($value instanceof \DateTimeInterface) && (! is_string($value) || ! preg_match('/^\d{4}-\d{2}-\d{2}(?:$|[T ])/', $value))) {
+            return 'Not recorded';
+        }
+        try {
+            $date = Carbon::parse($value, config('app.timezone'));
+            if (is_string($value) && $date->format('Y-m-d') !== substr($value, 0, 10)) {
+                return 'Not recorded';
+            }
+
+            return $date->timezone(config('app.timezone'))->format('d M Y, h:i A');
+        } catch (\Carbon\Exceptions\InvalidFormatException $exception) {
+            return 'Not recorded';
+        }
     }
 
     public static function assessmentLifecycleContent(array $payload): array
