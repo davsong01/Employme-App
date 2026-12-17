@@ -14,7 +14,7 @@ use RuntimeException;
 class EmailService
 {
     /** Send all mail through one content, provider, and delivery path. */
-    public function sendEmail(array $data): bool
+    public function sendEmail(array $data, bool $recordLog = true): bool
     {
         set_time_limit(360);
 
@@ -29,7 +29,7 @@ class EmailService
             'attachments' => [],
         ]);
         $attachments = [];
-        $this->persistLog($log);
+        $this->persistLog($log, $recordLog);
 
         try {
             if (! filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
@@ -89,7 +89,7 @@ class EmailService
 
                 return $attachment;
             }, $attachments);
-            $this->persistLog($log);
+            $this->persistLog($log, $recordLog);
 
             if ($provider !== 'default') {
                 if (env('ENT') === 'local') {
@@ -128,7 +128,7 @@ class EmailService
 
             return false;
         } finally {
-            $this->persistLog($log);
+            $this->persistLog($log, $recordLog);
             foreach ($attachments as $attachment) {
                 if (! empty($attachment['delete_after_send'])) {
                     $this->deleteTemporaryAttachment($attachment['path']);
@@ -138,8 +138,11 @@ class EmailService
     }
 
     /** A logging outage must not interrupt email delivery or trigger a retry. */
-    private function persistLog(EmailLog $log): void
+    private function persistLog(EmailLog $log, bool $recordLog): void
     {
+        if (! $recordLog) {
+            return;
+        }
         try {
             $log->save();
         } catch (\Throwable $exception) {

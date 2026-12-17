@@ -52,15 +52,56 @@ class EmailLogController extends Controller
             'content' => $emailLog->content,
             'priority' => $emailLog->priority,
             'attachments' => array_map(fn ($attachment) => array_merge($attachment, ['delete_after_send' => false]), $emailLog->attachments ?? []),
-        ]);
+        ], recordLog: false);
 
-        return back()->with($sent ? 'message' : 'danger', $sent ? 'Email resent. A new delivery log has been created.' : 'Email could not be resent. See the latest delivery log for details.');
+        return back()->with($sent ? 'message' : 'danger', $sent ? 'Email resent.' : 'Email could not be resent. Please try again.');
     }
 
-    public function index()
+    public function destroy(EmailLog $emailLog)
     {
-        $logs = EmailLog::query()->latest('id')->paginate(50);
+        $emailLog->delete();
 
-        return view('dashboard.admin.email-logs.index', compact('logs'));
+        return redirect()->route('admin.email-logs.index')->with('message', 'Email log deleted.');
+    }
+
+    public function clear()
+    {
+        EmailLog::query()->delete();
+
+        return redirect()->route('admin.email-logs.index')->with('message', 'All email logs cleared.');
+    }
+
+    public function index(Request $request)
+    {
+        $filters = $request->validate([
+            'search' => 'nullable|string|max:255',
+            'status' => 'nullable|in:pending,sent,failed,simulated',
+            'provider' => 'nullable|string|max:100',
+            'type' => 'nullable|string|max:255',
+            'from' => 'nullable|date_format:Y-m-d',
+            'to' => 'nullable|date_format:Y-m-d'.($request->filled('from') ? '|after_or_equal:from' : ''),
+        ]);
+        $query = EmailLog::query();
+        if (! empty($filters['search'])) {
+            $search = '%'.$filters['search'].'%';
+            $query->where(fn ($q) => $q->where('recipient', 'like', $search)
+                ->orWhere('delivery_recipient', 'like', $search)->orWhere('subject', 'like', $search));
+        }
+        foreach (['status', 'provider', 'type'] as $field) {
+            if (! empty($filters[$field])) {
+                $query->where($field, $filters[$field]);
+            }
+        }
+        if (! empty($filters['from'])) {
+            $query->whereDate('created_at', '>=', $filters['from']);
+        }
+        if (! empty($filters['to'])) {
+            $query->whereDate('created_at', '<=', $filters['to']);
+        }
+        $logs = $query->latest('id')->paginate(50)->withQueryString();
+        $providers = EmailLog::whereNotNull('provider')->distinct()->orderBy('provider')->pluck('provider');
+        $types = EmailLog::whereNotNull('type')->distinct()->orderBy('type')->pluck('type');
+
+        return view('dashboard.admin.email-logs.index', compact('logs', 'filters', 'providers', 'types'));
     }
 }

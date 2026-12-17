@@ -158,7 +158,7 @@ class EmailLoggingTest extends TestCase
         $this->assertTrue($this->send());
         Mail::assertSent(GenericEmail::class);
     }
-    public function test_saved_edits_are_used_for_resend_and_create_a_separate_log(): void
+    public function test_saved_edits_are_used_for_resend_without_creating_a_log(): void
     {
         Mail::fake();
         $log = EmailLog::create([
@@ -174,11 +174,9 @@ class EmailLoggingTest extends TestCase
         $controller->resend($log->fresh(), app(EmailService::class));
         Mail::assertSent(GenericEmail::class, fn ($mail) => $mail->emailSubject === 'Updated subject'
             && $mail->htmlContent === '<p>Updated content</p>' && $mail->hasTo('participant@example.com'));
-        $this->assertSame(2, EmailLog::count());
+        $this->assertSame(1, EmailLog::count());
         $this->assertSame('sent', $log->fresh()->status);
-        $resend = EmailLog::latest('id')->first();
-        $this->assertSame('sent', $resend->status);
-        $this->assertSame('<p>Updated content</p>', $resend->content);
+        $this->assertSame('<p>Updated content</p>', $log->fresh()->content);
     }
 
     public function test_resend_is_blocked_when_original_attachment_is_unavailable(): void
@@ -193,6 +191,58 @@ class EmailLoggingTest extends TestCase
         $this->assertStringContainsString('attachment', $response->getSession()->get('danger'));
         $this->assertSame(1, EmailLog::count());
         Mail::assertNothingSent();
+    }
+
+    public function test_failed_resend_does_not_create_or_update_database_logs(): void
+    {
+        $log = EmailLog::create([
+            'recipient' => 'participant@example.com', 'subject' => 'Original',
+            'content' => '<p>Original</p>', 'status' => 'sent', 'attachments' => [],
+        ]);
+        $original = $log->fresh()->getAttributes();
+        Mail::shouldReceive('to')->once()->andReturnSelf();
+        Mail::shouldReceive('send')->once()->andThrow(new \RuntimeException('SMTP unavailable'));
+        $response = app(\App\Http\Controllers\Admin\EmailLogController::class)->resend($log, app(EmailService::class));
+        $this->assertNotEmpty($response->getSession()->get('danger'));
+        $this->assertSame(1, EmailLog::count());
+        $this->assertSame($original, $log->fresh()->getAttributes());
+    }
+
+    public function test_delete_removes_one_log_and_clear_removes_remaining_logs(): void
+    {
+        $first = EmailLog::create(['subject' => 'First']);
+        $second = EmailLog::create(['subject' => 'Second']);
+        $controller = app(\App\Http\Controllers\Admin\EmailLogController::class);
+        $controller->destroy($first);
+        $this->assertNull(EmailLog::find($first->id));
+        $this->assertNotNull(EmailLog::find($second->id));
+        $controller->clear();
+        $this->assertSame(0, EmailLog::count());
+    }
+
+    public function test_log_filters_combine_search_status_provider_type_and_inclusive_dates(): void
+    {
+        $base = ['recipient' => 'participant@example.com', 'subject' => 'Certification',
+            'status' => 'sent', 'provider' => 'default', 'type' => 'assessment_lifecycle'];
+        $first = EmailLog::create($base + ['created_at' => '2026-12-01 00:00:00']);
+        $last = EmailLog::create($base + ['created_at' => '2026-12-17 23:59:59']);
+        EmailLog::create($base + ['created_at' => '2026-12-18 00:00:00']);
+        foreach (['status' => 'failed', 'provider' => 'elastic', 'type' => 'bulk', 'recipient' => 'other@example.com'] as $field => $value) {
+            EmailLog::create(array_merge($base, [$field => $value, 'created_at' => '2026-12-10 12:00:00']));
+        }
+        $request = \Illuminate\Http\Request::create('/admin/email-logs', 'GET', [
+            'search' => 'participant', 'status' => 'sent', 'provider' => 'default',
+            'type' => 'assessment_lifecycle', 'from' => '2026-12-01', 'to' => '2026-12-17',
+        ]);
+        $this->app->instance('request', $request);
+        $view = app(\App\Http\Controllers\Admin\EmailLogController::class)->index($request);
+        $logs = $view->getData()['logs'];
+        $this->assertSame(2, $logs->total());
+        $this->assertSame([$last->id, $first->id], $logs->pluck('id')->all());
+        $this->assertStringContainsString('search=participant', $logs->url(2));
+        $request = \Illuminate\Http\Request::create('/admin/email-logs', 'GET', ['to' => '2026-12-01']);
+        $logs = app(\App\Http\Controllers\Admin\EmailLogController::class)->index($request)->getData()['logs'];
+        $this->assertSame(1, $logs->total());
     }
 
 }
