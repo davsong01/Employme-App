@@ -3,8 +3,8 @@
 namespace App\Services\Emails;
 
 use App\Mail\GenericEmail;
+use App\Models\EmailLog;
 use App\Models\Settings;
-use App\Services\Emails\EmailContentService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
@@ -19,79 +19,133 @@ class EmailService
         set_time_limit(360);
 
         $transaction = $data['transaction'] ?? null;
-        $recipient = $data['recipient'] ?? $data['email'] ?? (($transaction)?->email);
-        if (! filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
-            \Log::warning('Email delivery skipped because the recipient address is invalid.');
-            return false;
-        }
+        $recipient = $data['recipient'] ?? $data['email'] ?? ($transaction?->email);
+        $log = new EmailLog([
+            'recipient' => $recipient,
+            'subject' => $data['subject'] ?? null,
+            'type' => $data['type'] ?? null,
+            'priority' => $data['priority'] ?? 'normal',
+            'status' => 'pending',
+            'attachments' => [],
+        ]);
+        $attachments = [];
+        $this->persistLog($log);
 
-        $pdf = $data['pdf'] ?? null;
-        unset($data['pdf']);
-
-        if ($pdf === null && ! empty($transaction?->invoice_id)) {
-            $pdf = Pdf::loadView('emails.printreceipt', compact('transaction'));
-        }
-
-        if (($data['type'] ?? null) === 'pop' && empty($data['attachments']) && ! empty($data['pop'])) {
-            $data['attachments'] = [[
-                'filepath' => $data['pop'],
-                'filename' => $data['realfilename'] ?? basename($data['pop']),
-            ]];
-        }
-
-        $email = $this->emailContent($data);
-        $attachments = $this->normalizeAttachments($data['attachments'] ?? []);
-        $provider = $this->emailProvider();
-
-        if ($pdf) {
-            if ($provider === 'default') {
-                $attachments[] = [
-                    'data' => $pdf->output(),
-                    'filename' => 'E-receipt.pdf',
-                    'mime' => 'application/pdf',
-                ];
-            } else {
-                $file = storage_path('app/email-receipts/' . uniqid('', true) . '.pdf');
-                if (! is_dir(dirname($file))) {
-                    mkdir(dirname($file), 0755, true);
-                }
-                file_put_contents($file, $pdf->output());
-                $attachments[] = [
-                    'path' => $file,
-                    'filename' => basename($file),
-                    'delete_after_send' => true,
-                ];
+        try {
+            if (! filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
+                throw new RuntimeException('The recipient email address is invalid.');
             }
-        }
 
-        if ($provider !== 'default') {
-            $delivered = $this->sendThroughElastic($recipient, $email['subject'], $email['content'], $attachments, ($data['type'] ?? null) === 'assessment_lifecycle');
+            $provider = $this->emailProvider();
+            $log->provider = $provider;
+            $log->delivery_recipient = $provider === 'default'
+                ? $this->recipientForEnvironment($recipient)
+                : $recipient;
+
+            $pdf = $data['pdf'] ?? null;
+            unset($data['pdf']);
+
+            if ($pdf === null && ! empty($transaction?->invoice_id)) {
+                $pdf = Pdf::loadView('emails.printreceipt', compact('transaction'));
+            }
+
+            if (($data['type'] ?? null) === 'pop' && empty($data['attachments']) && ! empty($data['pop'])) {
+                $data['attachments'] = [[
+                    'filepath' => $data['pop'],
+                    'filename' => $data['realfilename'] ?? basename($data['pop']),
+                ]];
+            }
+
+            $email = $this->emailContent($data);
+            $log->subject = $email['subject'];
+            $log->content = $email['content'];
+            $attachments = $this->normalizeAttachments($data['attachments'] ?? []);
+
+            if ($pdf) {
+                if ($provider === 'default') {
+                    $attachments[] = [
+                        'data' => $pdf->output(),
+                        'filename' => 'E-receipt.pdf',
+                        'mime' => 'application/pdf',
+                    ];
+                } else {
+                    $file = storage_path('app/email-receipts/'.uniqid('', true).'.pdf');
+                    if (! is_dir(dirname($file))) {
+                        mkdir(dirname($file), 0755, true);
+                    }
+                    $attachments[] = [
+                        'path' => $file,
+                        'filename' => basename($file),
+                        'mime' => 'application/pdf',
+                        'delete_after_send' => true,
+                    ];
+                    file_put_contents($file, $pdf->output());
+                }
+            }
+
+            // Keep attachment metadata, never binary PDF/file contents.
+            $log->attachments = array_map(function (array $attachment): array {
+                unset($attachment['data']);
+
+                return $attachment;
+            }, $attachments);
+            $this->persistLog($log);
+
+            if ($provider !== 'default') {
+                if (env('ENT') === 'local') {
+                    \Log::info(['email' => ['to' => $recipient, ...$email]]);
+                    $log->status = 'simulated';
+
+                    return true;
+                }
+                $log->provider_id = $this->sendThroughElastic($recipient, $email['subject'], $email['content'], $attachments, ($data['type'] ?? null) === 'assessment_lifecycle');
+            } else {
+                if (env('ENT') === 'local') {
+                    \Log::info(['email' => ['to' => $recipient, ...$email]]);
+                    if (($data['type'] ?? null) === 'bulk') {
+                        $log->status = 'simulated';
+
+                        return true;
+                    }
+                }
+
+                $mail = new GenericEmail($email['content'], $email['subject'], $attachments);
+                $message = Mail::to($log->delivery_recipient)->send($mail);
+                $log->provider_id = $message?->getMessageId();
+            }
+
+            $log->status = 'sent';
+            $log->sent_at = now();
+
+            return true;
+        } catch (\Throwable $exception) {
+            $log->status = 'failed';
+            $log->errors = [
+                'type' => get_class($exception),
+                'message' => $exception->getMessage(),
+            ];
+            report($exception);
+
+            return false;
+        } finally {
+            $this->persistLog($log);
             foreach ($attachments as $attachment) {
                 if (! empty($attachment['delete_after_send'])) {
                     $this->deleteTemporaryAttachment($attachment['path']);
                 }
             }
-
-            return $delivered;
         }
+    }
 
-        if (env('ENT') === 'local' && ($data['type'] ?? null) === 'bulk') {
-            \Log::info(['email' => ['to' => $recipient, 'subject' => $email['subject'], 'content' => $email['content']]]);
-            return true;
-        }
-
+    /** A logging outage must not interrupt email delivery or trigger a retry. */
+    private function persistLog(EmailLog $log): void
+    {
         try {
-
-            if (env('ENT') === 'local') {
-                \Log::info(['email' => ['to' => $recipient, 'subject' => $email['subject'], 'content' => $email['content']]]);
-            }
-
-            $mail = new GenericEmail($email['content'], $email['subject'], $attachments);
-            Mail::to($this->recipientForEnvironment($recipient))->send($mail);
-            return true;
+            $log->save();
         } catch (\Throwable $exception) {
-            report($exception);
-            return false;
+            \Log::warning('Could not persist the email delivery log.', [
+                'exception_type' => get_class($exception),
+            ]);
         }
     }
 
@@ -146,46 +200,35 @@ class EmailService
         return $normalized;
     }
 
-    private function sendThroughElastic(string $recipient, string $subject, string $content, array $attachments, bool $isTransactional): bool
+    private function sendThroughElastic(string $recipient, string $subject, string $content, array $attachments, bool $isTransactional): ?string
     {
-        if (env('ENT') === 'local') {
-            \Log::info(['email' => ['to' => $recipient, 'subject' => $subject, 'content' => $content]]);
-            return true;
+        $fields = [
+            'from' => config('services.assessment_elastic.from', 'training.employme@gmail.com'),
+            'fromName' => config('app.name'),
+            'apikey' => config('services.assessment_elastic.key'),
+            'subject' => $subject,
+            'to' => $recipient,
+            'bodyHtml' => $content,
+            'isTransactional' => $isTransactional,
+        ];
+
+        $request = Http::timeout(30);
+        foreach ($attachments as $index => $attachment) {
+            $request = $request->attach(
+                'file_'.($index + 1),
+                file_get_contents($attachment['path']),
+                $attachment['filename'],
+                ['Content-Type' => $attachment['mime']]
+            );
         }
 
-        try {
-            $fields = [
-                'from' => config('services.assessment_elastic.from', 'training.employme@gmail.com'),
-                'fromName' => config('app.name'),
-                'apikey' => config('services.assessment_elastic.key'),
-                'subject' => $subject,
-                'to' => $recipient,
-                'bodyHtml' => $content,
-                'isTransactional' => $isTransactional,
-            ];
-
-            $request = Http::timeout(30);
-            foreach ($attachments as $index => $attachment) {
-                $request = $request->attach(
-                    'file_' . ($index + 1),
-                    file_get_contents($attachment['path']),
-                    $attachment['filename'],
-                    ['Content-Type' => $attachment['mime']]
-                );
-            }
-
-            $response = $request->post('https://api.elasticemail.com/v2/email/send', $fields);
-            if (! $response->successful() || $response->json('success') !== true) {
-                throw new RuntimeException('Email provider rejected the message.');
-            }
-
-            return true;
-        } catch (\Throwable $exception) {
-            \Log::warning('Email delivery failed through Elastic Email.', [
-                'exception_type' => get_class($exception),
-            ]);
-            return false;
+        $response = $request->post('https://api.elasticemail.com/v2/email/send', $fields);
+        if (! $response->successful() || $response->json('success') !== true) {
+            $error = $response->json('error') ?: 'Email provider rejected the message.';
+            throw new RuntimeException(is_string($error) ? $error : json_encode($error));
         }
+
+        return $response->json('data.transactionid') ?? $response->json('data.messageid');
     }
 
     /** All non-bulk message bodies and subjects are generated here. */

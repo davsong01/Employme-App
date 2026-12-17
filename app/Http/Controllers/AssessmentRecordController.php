@@ -297,6 +297,10 @@ class AssessmentRecordController extends Controller
             return;
         }
 
+        if (! app(\App\Services\Assessments\AssessmentNotificationService::class)->enabled((int) $enrolment->program_id, 'resit_revoked')) {
+            return;
+        }
+
         try {
             app(\App\Services\Emails\EmailService::class)->sendEmail([
                 'type' => 'assessment_lifecycle',
@@ -320,6 +324,10 @@ class AssessmentRecordController extends Controller
     private function sendResitAuthorizationEmail($enrolment, array $definition, AssessmentResitGrant $grant): void
     {
         if (! filter_var($enrolment->user?->email, FILTER_VALIDATE_EMAIL)) {
+            return;
+        }
+
+        if (! app(\App\Services\Assessments\AssessmentNotificationService::class)->enabled((int) $enrolment->program_id, 'resit_authorized')) {
             return;
         }
 

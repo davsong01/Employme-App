@@ -44,6 +44,14 @@
     .assessment-answer-label { margin-bottom:8px; color:#344054; font-size:.87rem; font-weight:700; }
     .assessment-answer-box { min-height:190px; padding:14px 16px; border-color:#dce3ee; border-radius:13px; line-height:1.65; }
     .assessment-answer-box:focus { border-color:#8299ed; box-shadow:0 0 0 .2rem rgba(49,89,217,.12); }
+    .assessment-answer-counts { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:12px; padding:12px 14px; border:1px solid #cbd8f5; border-radius:12px; background:#f3f6ff; }
+    .assessment-count-badge { display:inline-flex; flex-wrap:wrap; align-items:baseline; gap:5px; padding:7px 12px; border:1px solid #d6dff3; border-radius:9px; background:#fff; color:#435474; font-size:.88rem; font-variant-numeric:tabular-nums; }
+    .assessment-count-badge strong { color:#203b96; font-size:1.15rem; font-weight:800; }
+    .assessment-count-badge.is-near-limit { border-color:#e4b454; background:#fff8e8; color:#805000; }
+    .assessment-count-badge.is-near-limit strong { color:#805000; }
+    .assessment-count-badge.is-over-limit { border-color:#e49a94; background:#fff0f0; color:#b42318; }
+    .assessment-count-badge.is-over-limit strong { color:#b42318; }
+    .assessment-count-warning { flex-basis:100%; color:#b42318; font-size:.88rem; font-weight:700; }
     .assessment-actions { position:sticky; bottom:12px; z-index:1010; display:flex; justify-content:flex-end; gap:10px; margin:20px 0 8px; padding:12px; border:1px solid var(--assessment-line); border-radius:16px; background:rgba(255,255,255,.96); box-shadow:0 10px 26px rgba(20,33,61,.11); backdrop-filter:blur(10px); }
     .assessment-actions .btn { min-height:44px; padding:9px 17px; font-weight:700; }
     @media (max-width:767.98px) {
@@ -111,7 +119,11 @@
                 @else
                     <label class="form-label assessment-answer-label" for="answer-{{ $question['id'] }}">Your answer <span class="text-muted fw-normal">· up to 500 words and 15,000 characters</span></label>
                     <textarea class="form-control assessment-answer-box" id="answer-{{ $question['id'] }}" name="answers[{{ $question['id'] }}]" aria-describedby="answer-count-{{ $question['id'] }}" rows="7" placeholder="Write your answer here…">{{ $attempt->answers[$question['id']] ?? '' }}</textarea>
-                    <div id="answer-count-{{ $question['id'] }}" class="small mt-2 text-muted" aria-live="polite" data-answer-count></div>
+                    <div id="answer-count-{{ $question['id'] }}" class="assessment-answer-counts" aria-live="polite" aria-atomic="true" data-answer-count>
+                        <span class="assessment-count-badge" data-word-badge><strong data-word-count>0</strong><span>/ 500 words</span></span>
+                        <span class="assessment-count-badge" data-character-badge><strong data-character-count>0</strong><span>/ 15,000 characters</span></span>
+                        <span class="assessment-count-warning" data-count-warning hidden>Limit exceeded. Shorten this answer before saving or submitting.</span>
+                    </div>
                 @endif
             </div>
         </section>
@@ -160,9 +172,14 @@
             const characters = Array.from(field.value).length;
             const invalid = words > 500 || characters > 15000;
             const counter = document.getElementById(field.getAttribute('aria-describedby'));
-            counter.textContent = `${words.toLocaleString()} / 500 words · ${characters.toLocaleString()} / 15,000 characters` + (invalid ? ' — Limit exceeded. Shorten this answer before saving or submitting.' : '');
-            counter.classList.toggle('text-danger', invalid);
-            counter.classList.toggle('text-muted', !invalid);
+            counter.querySelector('[data-word-count]').textContent = words.toLocaleString();
+            counter.querySelector('[data-character-count]').textContent = characters.toLocaleString();
+            for (const [selector, count, limit] of [['[data-word-badge]', words, 500], ['[data-character-badge]', characters, 15000]]) {
+                const badge = counter.querySelector(selector);
+                badge.classList.toggle('is-near-limit', count >= limit * 0.9 && count <= limit);
+                badge.classList.toggle('is-over-limit', count > limit);
+            }
+            counter.querySelector('[data-count-warning]').hidden = !invalid;
             field.classList.toggle('is-invalid', invalid);
             field.setAttribute('aria-invalid', String(invalid));
             field.setCustomValidity(invalid ? 'Keep this answer within 500 words and 15,000 characters.' : '');
