@@ -209,6 +209,14 @@ return [
                 'parentId' => 5
             ],
             [
+                'id' => 64,
+                'name' => 'Email Logs',
+                'route' => 'admin.email-logs.index',
+                'type' => 'menu',
+                'isParent' => 'no',
+                'parentId' => 60
+            ],
+            [
                 'id' => 61,
                 'name' => 'Export Training details',
                 'route' => 'programs.export.participants',

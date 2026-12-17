@@ -68,7 +68,6 @@
                     <form action="{{ $formAction }}" method="POST" enctype="multipart/form-data" class="pb-2">
                         {!! $formMethodField !!}
                         {{ csrf_field() }}
-                        @include('dashboard.admin.partials.assessment-email-settings', ['emailSettings' => $program->assessment_email_settings ?? [], 'global' => false])
                         <fieldset class="field">
                             <legend style="font-size: 1.2rem; font-weight: bold; color: #333; padding: 0 10px; width: auto; border-bottom: none;">Core Settings</legend>
                             <div class="row">
@@ -518,6 +517,7 @@
                         </section>
                         </fieldset>
                         @include('dashboard.admin.programs.partials.certificate-settings')
+                        @include('dashboard.admin.partials.assessment-email-settings', ['emailSettings' => $program->assessment_email_settings ?? [], 'global' => false])
                         <fieldset class="field">
                         <legend style="font-size: 1.2rem; font-weight: bold; color: #333; padding: 0 10px; width: auto; border-bottom: none;">Others</legend>
                             <section>

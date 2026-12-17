@@ -43,6 +43,7 @@ Route::middleware(['admin.access'])->group(function () {
     
 
     Route::middleware(['auth.admin', 'impersonate.admin', 'permission'])->group(function () {
+        Route::get('email-logs', [\App\Http\Controllers\Admin\EmailLogController::class, 'index'])->name('admin.email-logs.index');
         Route::get('assessment-gradebook', [\App\Http\Controllers\AssessmentGradebookController::class, 'index'])->name('admin.assessment.gradebook');
         Route::get('assessment-marking/{program}/{participant}', [\App\Http\Controllers\AssessmentRecordController::class, 'marking'])->whereNumber('program')->whereNumber('participant')->name('admin.assessment.marking');
         Route::post('assessment-marking/{program}/{participant}', [\App\Http\Controllers\AssessmentRecordController::class, 'saveMarking'])->whereNumber('program')->whereNumber('participant')->name('admin.assessment.marking.save');
