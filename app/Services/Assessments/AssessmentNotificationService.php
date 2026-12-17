@@ -12,9 +12,20 @@ use RuntimeException;
 /** Durable outbox: assessment transactions never depend on an email provider being available. */
 class AssessmentNotificationService
 {
+    public function enabled(int $programId, string $event): bool
+    {
+        $global = Schema::hasTable('settings') ? \App\Models\Settings::first()?->assessment_email_settings : null;
+        $program = \App\Models\Program::withTrashed()->find($programId)?->assessment_email_settings;
+
+        return (bool) ($global[$event] ?? true) && (bool) ($program[$event] ?? true);
+    }
+
     public function record(AssessmentAttempt $attempt, string $event): void
     {
         $snapshot = $attempt->assessment_snapshot;
+        if (! $this->enabled((int) $snapshot['program_id'], $event)) {
+            return;
+        }
         DB::table('assessment_notifications')->insertOrIgnore([
             'assessment_attempt_id' => $attempt->id, 'event' => $event,
             'recipient' => $snapshot['recipient'] ?? null,
@@ -59,6 +70,11 @@ class AssessmentNotificationService
                 continue;
             }
             try {
+                $attempt = AssessmentAttempt::find($notification->assessment_attempt_id);
+                if ($attempt && ! $this->enabled((int) $attempt->assessment_snapshot['program_id'], $notification->event)) {
+                    DB::table($table)->where('id', $id)->delete();
+                    continue;
+                }
                 $payload = json_decode($notification->payload, true) ?: [];
                 if (! filter_var($notification->recipient, FILTER_VALIDATE_EMAIL)) {
                     throw new RuntimeException('Invalid recipient address.');

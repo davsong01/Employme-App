@@ -109,8 +109,9 @@
                     @endforeach
                     </fieldset>
                 @else
-                    <label class="form-label assessment-answer-label" for="answer-{{ $question['id'] }}">Your answer <span class="text-muted fw-normal">· up to 500 words</span></label>
-                    <textarea class="form-control assessment-answer-box" id="answer-{{ $question['id'] }}" name="answers[{{ $question['id'] }}]" rows="7" maxlength="15000" placeholder="Write your answer here…">{{ $attempt->answers[$question['id']] ?? '' }}</textarea>
+                    <label class="form-label assessment-answer-label" for="answer-{{ $question['id'] }}">Your answer <span class="text-muted fw-normal">· up to 500 words and 15,000 characters</span></label>
+                    <textarea class="form-control assessment-answer-box" id="answer-{{ $question['id'] }}" name="answers[{{ $question['id'] }}]" aria-describedby="answer-count-{{ $question['id'] }}" rows="7" placeholder="Write your answer here…">{{ $attempt->answers[$question['id']] ?? '' }}</textarea>
+                    <div id="answer-count-{{ $question['id'] }}" class="small mt-2 text-muted" aria-live="polite" data-answer-count></div>
                 @endif
             </div>
         </section>
@@ -152,7 +153,23 @@
         }
         return result;
     };
+    function updateAnswerCounts() {
+        for (const field of form.querySelectorAll('textarea')) {
+            // Match the server's word count: whitespace-separated words after stripping tags.
+            const words = (field.value.replace(/<[^>]*>/g, '').match(/\S+/gu) || []).length;
+            const characters = Array.from(field.value).length;
+            const invalid = words > 500 || characters > 15000;
+            const counter = document.getElementById(field.getAttribute('aria-describedby'));
+            counter.textContent = `${words.toLocaleString()} / 500 words · ${characters.toLocaleString()} / 15,000 characters` + (invalid ? ' — Limit exceeded. Shorten this answer before saving or submitting.' : '');
+            counter.classList.toggle('text-danger', invalid);
+            counter.classList.toggle('text-muted', !invalid);
+            field.classList.toggle('is-invalid', invalid);
+            field.setAttribute('aria-invalid', String(invalid));
+            field.setCustomValidity(invalid ? 'Keep this answer within 500 words and 15,000 characters.' : '');
+        }
+    }
     function updateProgress() {
+        updateAnswerCounts();
         const current = answers();
         let count = 0;
         for (const id of questionIds) {
@@ -186,7 +203,7 @@
         error.classList.add('d-none');
     }
     function save() {
-        if (closing || conflict) return pending;
+        if (closing || conflict || !form.checkValidity()) return pending;
         pending = pending.catch(() => {}).then(async () => {
             if (conflict) return;
             setSaveState('Saving…', 'is-saving');
@@ -197,6 +214,8 @@
     }
     async function submit(timedOut = false) {
         if (closing || conflict) return;
+        updateAnswerCounts();
+        if (!timedOut && !form.reportValidity()) return;
         if (!timedOut && !window.confirm('Submit this assessment? Unanswered questions will remain blank.')) return;
         closing = true;
         clearTimeout(debounce);

@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class Settings extends Model
 {
     protected $guarded = [];
-    protected $casts = ['site_access_settings' => 'object'];
+    protected $casts = ['assessment_email_settings' => 'array', 'site_access_settings' => 'object'];
     public function templateName(){
         return $this->belongsTo(Template::class, 'frontend_template');
     }

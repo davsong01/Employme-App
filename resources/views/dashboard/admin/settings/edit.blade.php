@@ -14,6 +14,7 @@
                         enctype="multipart/form-data" class="pb-2">
                         {{ method_field('PATCH') }}
                          {{ csrf_field() }}
+                        @include('dashboard.admin.partials.assessment-email-settings', ['emailSettings' => $setting->assessment_email_settings ?? [], 'global' => true])
                         <div class="row g-3">
                             <div class="col-md-6 col-lg-6 col-sm-12">
                                 <div class="mb-3">

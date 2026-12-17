@@ -55,6 +55,9 @@ class SettingsController extends Controller
     public function update(Request $request, Settings $setting)
     {
         $data = $this->validate($request, [
+            'assessment_email_settings' => 'sometimes|array:started,submitted',
+            'assessment_email_settings.started' => 'required_with:assessment_email_settings|boolean',
+            'assessment_email_settings.submitted' => 'required_with:assessment_email_settings|boolean',
             'OFFICIAL_EMAIL' => 'required|email',
             'ADDRESS_ON_RECEIPT' => 'required',
             'CURR_ABBREVIATION' => 'required',

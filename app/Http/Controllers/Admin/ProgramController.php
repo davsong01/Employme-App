@@ -182,6 +182,9 @@ class ProgramController extends Controller
     public function store(Request $request)
     {
         $data = $this->validate($request, [
+            'assessment_email_settings' => 'sometimes|array:started,submitted',
+            'assessment_email_settings.started' => 'required_with:assessment_email_settings|boolean',
+            'assessment_email_settings.submitted' => 'required_with:assessment_email_settings|boolean',
             'p_name' => 'required',
             'p_abbr' => 'required',
             'p_amount' => 'required',
@@ -347,6 +350,11 @@ class ProgramController extends Controller
 
     public function update(Request $request, Program $program)
     {
+        $emailSettings = $request->validate([
+            'assessment_email_settings' => 'sometimes|array:started,submitted',
+            'assessment_email_settings.started' => 'required_with:assessment_email_settings|boolean',
+            'assessment_email_settings.submitted' => 'required_with:assessment_email_settings|boolean',
+        ]);
         $data = $request->only(['show_sub', 'p_name', 'p_abbr', 'p_amount', 'e_amount', 'early_bird_active_till', 'p_start', 'status', 'p_end', 'hasmock', 'off_season', 'is_closed','haspartpayment', 'show_modes', 'show_locations', 'allow_payment_restrictions', 'allow_payment_restrictions_for_materials', 'allow_payment_restrictions_for_pre_class_tests', 'allow_payment_restrictions_for_post_class_tests', 'allow_payment_restrictions_for_results', 'allow_payment_restrictions_for_certificates', 'allow_payment_restrictions_for_completed_tests', 'allow_preferred_timing', 'allow_flexible_payment', 'only_certified_should_see_certificate', 'program_lock', 'login_without_password','currencies', 'currency_values','ai_settings']);
 
         app(\App\Services\UploadService::class)->deleteAllFilesInAPublicFolder('certificate_previews');
@@ -355,6 +363,8 @@ class ProgramController extends Controller
             || $request->filled('existing_auto_certificate_template')
             || $request->filled('existing_program_id')
             || is_array($request->text_type);
+
+        $data = array_merge($data, $emailSettings);
 
         if ($request->use_existing_settings == 'yes' && !empty($request->existing_program_id)) {
             $sourceProgram = Program::with('certificateTemplate')->find($request->existing_program_id);

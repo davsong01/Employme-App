@@ -32,7 +32,7 @@ class Program extends Model
     use SoftDeletes;
     
     protected $guarded = [];
-    protected $casts = [
+    protected $casts = ['assessment_email_settings' => 'array',
         'modes' => 'array',
         'auto_certificate_settings' => 'array', 
         'currencies' => 'array', 
