@@ -11,6 +11,12 @@
             || !empty(data_get($certificateSettings, 'inherited_from')))
     );
     $certificateDesignerIndexUrl = $certificateDesignerIndexUrl ?? url('/admin/certificates/manage/templates');
+    $legacyTemplatePath = data_get($certificateSettings, 'auto_certificate_template');
+    $legacyTemplateUrl = $legacyTemplatePath
+        ? url('uploads/' . base64_encode($legacyTemplatePath))
+        : null;
+    $legacyTemplateIsImage = $legacyTemplatePath
+        && in_array(strtolower(pathinfo($legacyTemplatePath, PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png', 'gif', 'webp'], true);
 @endphp
 
 <fieldset class="field">
@@ -19,7 +25,7 @@
         <div class="row">
             <div class="col-md-6" style="margin-bottom:5px">
                 <div class="mb-3">
-                    <label>Enable Auto generate certificate</label>
+                    <label for="auto_certificate_status">Enable Auto generate certificate</label>
                     <select name="auto_certificate_status" class="form-control" id="auto_certificate_status" required>
                         <option value="">Select...</option>
                         <option value="yes" {{ $autoCertificateStatus == 'yes' ? 'selected' : '' }}>Yes</option>
@@ -72,19 +78,18 @@
                                         <input type="hidden" name="existing_auto_certificate_template" id="existing_auto_certificate_template" value="{{ data_get($certificateSettings, 'auto_certificate_template') }}">
                                     @endif
                                 </div>
-
-                                @if(!empty(data_get($certificateSettings, 'auto_certificate_template')))
-                                    <div class="ms-3">
-                                        <div style="border: 1px solid #ddd; padding: 2px; border-radius: 4px; background: #f9f9f9;">
-                                            <img src="{{ url('uploads/' . base64_encode(data_get($certificateSettings, 'auto_certificate_template'))) }}"
-                                                alt="Current Template"
-                                                style="width: 100px; height: 70px; object-fit: cover; cursor: pointer;"
-                                                onclick="window.open(this.src)">
-
-                                            <input type="hidden" name="existing_auto_certificate_template"
-                                                id="existing_auto_certificate_template"
-                                                value="{{ data_get($certificateSettings, 'auto_certificate_template') }}">
-                                        </div>
+                                @if($legacyTemplateUrl)
+                                    <div class="ms-3 d-flex flex-column align-items-center gap-2">
+                                        @if($legacyTemplateIsImage)
+                                            <a href="{{ $legacyTemplateUrl }}" target="_blank" rel="noopener" aria-label="Preview certificate template">
+                                                <img src="{{ $legacyTemplateUrl }}" alt="Current certificate template" style="width:100px;height:70px;object-fit:cover;cursor:pointer;border:1px solid #ddd;padding:2px;border-radius:4px;background:#f9f9f9;">
+                                            </a>
+                                        @else
+                                            <span class="badge bg-light text-dark border">{{ strtoupper(pathinfo($legacyTemplatePath, PATHINFO_EXTENSION) ?: 'FILE') }}</span>
+                                        @endif
+                                        <a class="btn btn-sm btn-outline-primary text-nowrap" href="{{ $legacyTemplateUrl }}" download="{{ basename($legacyTemplatePath) }}">
+                                            <i class="fa fa-download me-1" aria-hidden="true"></i>Download template
+                                        </a>
                                     </div>
                                 @endif
                             </div>
