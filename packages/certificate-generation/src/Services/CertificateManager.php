@@ -846,8 +846,13 @@ class CertificateManager
         ];
 
         $key = $aliases[$textType] ?? $textType;
+        $value = data_get($data, $key);
 
-        return data_get($data, $key);
+        if ($key === 'name' && is_string($value)) {
+            return mb_convert_case(mb_strtolower($value, 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
+        }
+
+        return $value;
     }
 
     private function resolveFontPath(?string $fontFace): string
