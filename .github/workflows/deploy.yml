@@ -29,6 +29,10 @@ jobs:
             
             # rm -rf packages/certificate-generation/.git
             rm -rf ../vendor/cbt && cp -R public/vendor/cbt ../vendor/cbt
+
+            mkdir -p ../certificate_fonts
+            cp -R public/certificate_fonts/. ../certificate_fonts/
+            
             # php artisan db:seed --force --class="Database\\Seeders\\BackfillLegacyProgramUserTransactionsSeeder"
             # composer install --no-interaction --no-dev --prefer-dist --optimize-autoloader
             php artisan migrate --force
