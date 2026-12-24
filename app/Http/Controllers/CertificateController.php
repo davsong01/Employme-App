@@ -83,6 +83,10 @@ class CertificateController extends Controller
                     });
                 })
                 ->when($request->filled('program_id'), fn ($query) => $query->where('program_id', $request->integer('program_id')))
+                ->when($request->filled('template_id'), function ($query) use ($request) {
+                    $templateId = $request->integer('template_id');
+                    $query->whereHas('program', fn ($programQuery) => $programQuery->where('certificate_template_id', $templateId));
+                })
                 ->when($request->filled('access_status'), function ($query) use ($request) {
                     $status = $request->string('access_status')->value();
 
@@ -113,7 +117,10 @@ class CertificateController extends Controller
                 'pending_requests' => CertificateRegenerationRequest::when(! checkRoleHas(['Admin']), fn ($query) => $query->whereIn('program_id', $allowedProgramIds))->where('status', 'pending')->count(),
             ];
 
-            return view('dashboard.admin.certificates.index', compact('certificates', 'programs', 'i', 'summary'));
+            $templateModel = config('certificates.models.template', \DavidOghi\CertificateGeneration\Models\CertificateTemplate::class);
+            $templates = $templateModel::query()->orderBy('name')->get(['id', 'name']);
+
+            return view('dashboard.admin.certificates.index', compact('certificates', 'programs', 'templates', 'i', 'summary'));
 
         }
 

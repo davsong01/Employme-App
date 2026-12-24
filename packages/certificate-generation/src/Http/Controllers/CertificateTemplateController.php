@@ -171,18 +171,28 @@ class CertificateTemplateController extends Controller
 
     private function randomParticipantData(CertificateTemplate $template): array
     {
-        $certificate = Certificate::query()
-            ->whereIn('program_id', Program::where('certificate_template_id', $template->id)->select('id'))
-            ->with(['user', 'program'])
+        $program = Program::query()
+            ->where('certificate_template_id', $template->id)
+            ->whereHas('users')
             ->inRandomOrder()
             ->first();
 
-        if (! $certificate?->user || ! $certificate->program) {
+        if (! $program) {
+            $program = Program::query()
+                ->where('id', '<>', 1)
+                ->whereHas('users')
+                ->inRandomOrder()
+                ->first();
+        }
+
+        if (! $program) {
             return [];
         }
 
-        $participant = $certificate->user;
-        $program = $certificate->program;
+        $participant = $program->users()->inRandomOrder()->first();
+        if (! $participant) {
+            return [];
+        }
 
         return [
             'name' => $this->context->recipientName($participant),

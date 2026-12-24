@@ -236,7 +236,11 @@
                         <td>
                             <span class="badge {{ $template->status ? 'badge-success' : 'badge-secondary' }}">{{ $template->status ? 'Active' : 'Inactive' }}</span>
                         </td>
-                        <td>{{ $template->issued_certificates_count }}</td>
+                        <td>
+                            <a href="{{ route('certificates.index', ['template_id' => $template->id]) }}" aria-label="View {{ $template->issued_certificates_count }} certificates issued from {{ $template->name }}">
+                                {{ $template->issued_certificates_count }}
+                            </a>
+                        </td>
                         <td class="text-right">
                             <div class="action-stack">
                                 <a class="btn btn-sm btn-outline-primary" href="{{ route($route.'.edit', $template) }}">Edit</a>

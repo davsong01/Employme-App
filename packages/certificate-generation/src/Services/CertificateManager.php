@@ -180,7 +180,14 @@ class CertificateManager
 
         $previewDirectory = $this->createPreviewDirectory($scopeSubject, $previewKey);
         $certificateNumber = $this->generateCertificateNumber($scopeKey);
-        $sample = $this->buildSampleData($merged['supported_modules'] ?? null);
+        $sample = array_merge(
+            $this->buildSampleData($merged['supported_modules'] ?? null),
+            $merged,
+            [
+                'certificate_number' => $certificateNumber,
+                'date_issued' => now()->format(config('certificates.rendering.issued_date_format', 'jS \\d\\a\\y \\o\\f F, Y')),
+            ],
+        );
 
         $rendered = $this->render(
             template: $renderTemplate,
