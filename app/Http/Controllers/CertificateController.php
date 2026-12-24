@@ -299,10 +299,11 @@ class CertificateController extends Controller
             set_time_limit(7600);
             $regenerated = 0;
             $failed = 0;
+            $failureMessages = [];
 
             foreach ($certificates as $selectedCertificate) {
                 try {
-                    $oldFile = DB::transaction(function () use ($selectedCertificate) {
+                    $result = DB::transaction(function () use ($selectedCertificate) {
                         $certificate = Certificate::query()->lockForUpdate()->findOrFail($selectedCertificate->id);
                         $certificate->load(['program', 'user']);
                         if (! $certificate->user || ! $certificate->program) {
@@ -331,10 +332,15 @@ class CertificateController extends Controller
                             'uploaded_at' => now(),
                         ]);
 
-                        return $oldFile;
+                        return [
+                            'old_file' => $oldFile,
+                            'new_file' => $generated['name'],
+                        ];
                     });
 
-                    if ($oldFile && $oldFile !== $generated['name']) {
+                    $oldFile = $result['old_file'];
+                    $newFile = $result['new_file'];
+                    if ($oldFile && $oldFile !== $newFile) {
                         $certificateDirectory = realpath(base_path('uploads/certificates'));
                         $oldPath = realpath(base_path('uploads/certificates/'.basename($oldFile)));
                         if ($certificateDirectory && $oldPath && str_starts_with($oldPath, $certificateDirectory.DIRECTORY_SEPARATOR) && is_file($oldPath)) {
@@ -344,6 +350,7 @@ class CertificateController extends Controller
                     $regenerated++;
                 } catch (\Throwable $exception) {
                     $failed++;
+                    $failureMessages[] = $exception->getMessage();
                     Log::warning('Certificate regeneration failed.', [
                         'certificate_id' => $selectedCertificate->id,
                         'error' => $exception->getMessage(),
@@ -353,7 +360,7 @@ class CertificateController extends Controller
 
             $message = "{$regenerated} certificate(s) regenerated.";
             if ($failed > 0) {
-                $message .= " {$failed} could not be regenerated. Check the program's automatic certificate settings.";
+                $message .= " {$failed} could not be regenerated. ".implode(' ', array_unique($failureMessages));
             }
 
             return back()->with($failed > 0 ? 'error' : 'message', $message);

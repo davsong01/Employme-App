@@ -653,7 +653,10 @@
                                             <input type="hidden" name="bulk_action" value="regenerate">
                                             <input type="hidden" name="certificate_ids[]" value="{{ $certificate->id }}">
                                             <button type="submit" class="btn btn-outline-info btn-sm" data-bs-toggle="tooltip" title="Regenerate certificate" aria-label="Regenerate certificate">
-                                                <i class="fa fa-repeat" aria-hidden="true"></i>
+                                                <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="M20 7v5h-5M4 17v-5h5" />
+                                                    <path d="M5.6 9A7 7 0 0 1 18 6l2 1M4 17l2 1a7 7 0 0 0 12.4-3" />
+                                                </svg>
                                             </button>
                                         </form>
                                         <form action="{{ route('certificates.destroy', $certificate->id) }}" method="POST" onsubmit="return confirm('Are you really sure?');" class="m-0">
