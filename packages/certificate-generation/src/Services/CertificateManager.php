@@ -611,12 +611,22 @@ class CertificateManager
     private function renderTextElement($image, array $element, string $text, array $scale = ['x' => 1, 'y' => 1]): void
     {
         $fontFile = $this->resolveFontPath($element['text_type_face'] ?? null);
-        $x = (int) round(((float) ($element['left'] ?? $element['auto_certificate_left_offset'] ?? 0)) * $scale['x']);
+        $left = (int) round(((float) ($element['left'] ?? $element['auto_certificate_left_offset'] ?? 0)) * $scale['x']);
         $y = (int) round(((float) ($element['top'] ?? $element['auto_certificate_top_offset'] ?? 0)) * $scale['y']);
         $width = (int) round(((float) ($element['width'] ?? 0)) * $scale['x']);
         $size = (float) ($element['font_size'] ?? $element['auto_certificate_name_font_size'] ?? 24) * max($scale['x'], $scale['y']);
         $color = $this->normalizeHexColor($element['color'] ?? $element['auto_certificate_color'] ?? '#000000');
-        $align = $element['align'] ?? $element['text_align'] ?? 'left';
+        $align = strtolower((string) ($element['align'] ?? $element['text_align'] ?? 'left'));
+        $align = in_array($align, ['left', 'center', 'right'], true) ? $align : 'left';
+        // Intervention's text anchor is the left edge for left aligned text,
+        // the midpoint for centered text, and the right edge for right aligned
+        // text. The designer stores left + width, so convert the box position
+        // into the matching anchor before drawing each wrapped line.
+        $x = match ($align) {
+            'center' => $left + (int) round($width / 2),
+            'right' => $left + $width,
+            default => $left,
+        };
         $rotation = (float) ($element['rotation'] ?? 0);
         $text = (string) $text;
 

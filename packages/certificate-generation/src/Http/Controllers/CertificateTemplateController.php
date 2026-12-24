@@ -108,6 +108,13 @@ class CertificateTemplateController extends Controller
         $template = $this->certificates->update($template, $validated, $this->context->actor());
         $this->syncPrograms($template, $request);
 
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Certificate template saved successfully.',
+                'template_id' => $template->id,
+            ]);
+        }
+
         return redirect()->route($this->routeName('manage.templates.edit'), $template)
             ->with('success', 'Certificate template updated successfully.');
     }

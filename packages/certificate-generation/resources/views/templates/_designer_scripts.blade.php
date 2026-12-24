@@ -1449,12 +1449,51 @@
     });
 
     const submitButton = form.querySelector('button[type="submit"]');
-    form.addEventListener('submit', () => {
+    form.addEventListener('submit', async (event) => {
         syncSettingsField();
         if (submitButton) {
             submitButton.disabled = true;
-            submitButton.dataset.originalLabel = submitButton.innerHTML;
+            const originalLabel = submitButton.innerHTML;
             submitButton.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Saving…';
+
+            if (form.dataset.ajaxSave !== 'true') {
+                return;
+            }
+
+            event.preventDefault();
+            let feedback = designer.querySelector('[data-save-feedback]');
+            if (! feedback) {
+                feedback = document.createElement('div');
+                feedback.dataset.saveFeedback = 'true';
+                feedback.className = 'alert d-none mb-3';
+                designer.prepend(feedback);
+            }
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json',
+                    },
+                    body: new FormData(form),
+                });
+                const payload = await response.json();
+                if (! response.ok) {
+                    const errors = Object.values(payload.errors || {}).flat();
+                    throw new Error(errors.join(' ') || payload.message || 'Unable to save this template.');
+                }
+
+                feedback.className = 'alert alert-success mb-3';
+                feedback.textContent = payload.message || 'Certificate template saved successfully.';
+            } catch (error) {
+                feedback.className = 'alert alert-danger mb-3';
+                feedback.textContent = error.message || 'Unable to save this template.';
+            } finally {
+                submitButton.disabled = false;
+                submitButton.innerHTML = originalLabel;
+            }
         }
     });
 

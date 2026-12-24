@@ -63,7 +63,7 @@
 </style>
 
 <div class="container-fluid py-3 certificate-templates-page">
-    <form method="POST" action="{{ $actionUrl }}" enctype="multipart/form-data" novalidate>
+    <form method="POST" action="{{ $actionUrl }}" enctype="multipart/form-data" novalidate data-ajax-save="{{ $isEdit ? 'true' : 'false' }}">
         @csrf
         @if($isEdit)
             @method('PUT')
