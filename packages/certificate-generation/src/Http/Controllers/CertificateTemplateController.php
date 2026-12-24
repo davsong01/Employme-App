@@ -7,6 +7,7 @@ use DavidOghi\CertificateGeneration\Contracts\CertificateScope;
 use DavidOghi\CertificateGeneration\Models\CertificateTemplate;
 use DavidOghi\CertificateGeneration\Services\CertificateManager;
 use App\Models\Program;
+use App\Models\Certificate;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Storage;
@@ -36,6 +37,10 @@ class CertificateTemplateController extends Controller
             ->latest('id')->paginate(15)->withQueryString();
 
         $templates->getCollection()->transform(function (CertificateTemplate $template): CertificateTemplate {
+            $legacyIssuedCount = Certificate::query()
+                ->whereIn('program_id', $template->programs->pluck('id'))
+                ->count();
+            $template->issued_certificates_count += $legacyIssuedCount;
             $description = (string) ($template->description ?? '');
                 
             $template->display_description = $description;
@@ -51,7 +56,8 @@ class CertificateTemplateController extends Controller
             'summary' => [
                 'total' => $this->scope->apply($model::query())->count(),
                 'active' => $this->scope->apply($model::query())->active()->count(),
-                'issued' => $this->scope->apply(config('certificates.models.issued_certificate')::query())->count(),
+                'issued' => $this->scope->apply(config('certificates.models.issued_certificate')::query())->count()
+                    + Certificate::query()->whereIn('program_id', Program::whereNotNull('certificate_template_id')->select('id'))->count(),
                 'assigned_programs' => Program::whereNotNull('certificate_template_id')->count(),
             ],
         ]);
@@ -147,7 +153,12 @@ class CertificateTemplateController extends Controller
         if ($template) {
             abort_unless($this->scope->owns($template, $this->context->actor()), 404);
         }
-        $preview = $this->certificates->preview($this->validated($request, false), $template);
+        $data = $this->validated($request, false);
+        if ($template) {
+            $sample = $this->randomParticipantData($template);
+            $data = array_replace($data, $sample);
+        }
+        $preview = $this->certificates->preview($data, $template);
         $absolute = Storage::disk(config('certificates.storage.disk'))->path($preview['relative_path']);
         $mime = mime_content_type($absolute) ?: 'image/png';
 
@@ -156,6 +167,30 @@ class CertificateTemplateController extends Controller
             'preview_data_url' => 'data:'.$mime.';base64,'.base64_encode((string) file_get_contents($absolute)),
             'message' => 'Preview generated successfully.',
         ]);
+    }
+
+    private function randomParticipantData(CertificateTemplate $template): array
+    {
+        $certificate = Certificate::query()
+            ->whereIn('program_id', Program::where('certificate_template_id', $template->id)->select('id'))
+            ->with(['user', 'program'])
+            ->inRandomOrder()
+            ->first();
+
+        if (! $certificate?->user || ! $certificate->program) {
+            return [];
+        }
+
+        $participant = $certificate->user;
+        $program = $certificate->program;
+
+        return [
+            'name' => $this->context->recipientName($participant),
+            'email' => $this->context->recipientEmail($participant),
+            'program_name' => $program->p_name,
+            'course_name' => $program->p_name,
+            'date_issued' => now()->format(config('certificates.rendering.issued_date_format', 'jS \\d\\a\\y \\o\\f F, Y')),
+        ];
     }
 
     private function validated(Request $request, bool $backgroundRequired = true): array

@@ -1192,7 +1192,12 @@
         return payload;
     }
 
-    function previewTemplate() {
+    function previewTemplate(button = designer.querySelector('[data-designer-action="preview"]')) {
+        const originalHtml = button?.innerHTML;
+        if (button) {
+            button.disabled = true;
+            button.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Rendering…';
+        }
         syncSettingsField();
         const formData = buildAjaxFormData({ settings: settingsField.value });
 
@@ -1212,13 +1217,6 @@
                 window.jQuery(previewModalElement).modal('show');
             }
         };
-
-        const button = designer.querySelector('[data-designer-action="preview"]');
-        const originalHtml = button?.innerHTML;
-        if (button) {
-            button.disabled = true;
-            button.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Rendering…';
-        }
 
         fetch(previewRoute, {
             method: 'POST',
@@ -1437,7 +1435,7 @@
                     render();
                     break;
                 case 'preview':
-                    previewTemplate();
+                    previewTemplate(button);
                     break;
                 default:
                     break;
