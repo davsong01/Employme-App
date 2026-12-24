@@ -310,9 +310,13 @@ class CertificateController extends Controller
                             throw new \RuntimeException('The certificate participant or program is missing.');
                         }
 
+                        $storedIssueDate = (string) $certificate->date_issued;
+                        $issueDateFormat = config('certificates.rendering.issued_date_format', 'jS \\d\\a\\y \\o\\f F, Y');
+                        $issueDate = Carbon::createFromFormat($issueDateFormat, $storedIssueDate)->format('Y-m-d');
+
                         $generated = generateCertificate(
                             [
-                                'date_issued' => $certificate->date_issued,
+                                'date_issued' => $issueDate,
                                 '_regeneration' => true,
                             ],
                             $certificate->program_id,
