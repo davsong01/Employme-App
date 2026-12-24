@@ -384,7 +384,7 @@
                 text.className = 'element-text';
                 text.textContent = objectPreviewText(item);
                 text.style.fontFamily = resolveBrowserFont(item.font);
-                text.style.fontSize = `${Math.max(8, item.font_size * state.zoom)}px`;
+                text.style.fontSize = `${item.font_size * state.zoom}px`;
                 text.style.fontWeight = item.bold ? 700 : item.font_weight || 400;
                 text.style.fontStyle = item.italic ? 'italic' : 'normal';
                 text.style.color = item.color || '#000000';

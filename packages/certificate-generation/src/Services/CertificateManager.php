@@ -23,6 +23,8 @@ use Throwable;
 
 class CertificateManager
 {
+    public const DESIGNER_TEXT_ASCENT_PERCENT = 80;
+
     public function version(): string
     {
         return (string) config('certificates.ui.package_version', '1.0.0');
@@ -637,18 +639,61 @@ class CertificateManager
             $text = mb_strtoupper($text);
         }
 
+        $pointSize = max(1, ceil($size * 0.75));
         if ($width > 0) {
-            $text = $this->wrapTextToWidth($text, $fontFile, $size, $width);
+            $text = $this->wrapTextToWidth($text, $fontFile, $pointSize, $width);
         }
 
-        $image->text($text, $x, $y, function ($font) use ($fontFile, $size, $color, $align, $rotation, $width) {
-            $font->file($fontFile);
-            $font->size($size);
-            $font->color($color);
-            $font->align($align);
-            $font->valign('top');
-            $font->angle($rotation);
-        });
+        // Keep the same baseline for every value in a text box. Aligning the
+        // top of the visible glyphs puts names and dates on different baselines.
+        $firstBaseline = $size * self::DESIGNER_TEXT_ASCENT_PERCENT / 100;
+        $angle = deg2rad($rotation);
+        $core = $image->getCore();
+        $usesGd = $core instanceof \GdImage;
+        if ($usesGd) {
+            imagealphablending($core, true);
+            $ink = (new \Intervention\Image\Gd\Color($color))->getInt();
+        }
+
+        foreach (preg_split('/\R/u', $text) ?: [$text] as $index => $line) {
+            if ($line === '') {
+                continue;
+            }
+
+            $baseline = $firstBaseline + $index * $size;
+            $baselineX = $x - sin($angle) * $baseline;
+            $baselineY = $y + cos($angle) * $baseline;
+
+            if ($usesGd) {
+                // GD draws from the baseline and has no horizontal alignment.
+                $box = imagettfbbox($pointSize, 0, $fontFile, $line);
+                $offset = match ($align) {
+                    'center' => (($box[0] ?? 0) + ($box[2] ?? 0)) / 2,
+                    'right' => $box[2] ?? 0,
+                    default => 0,
+                };
+                imagettftext(
+                    $core,
+                    $pointSize,
+                    -$rotation,
+                    (int) round($baselineX - cos($angle) * $offset),
+                    (int) round($baselineY - sin($angle) * $offset),
+                    $ink,
+                    $fontFile,
+                    $line,
+                );
+                continue;
+            }
+
+            $image->text($line, (int) round($baselineX), (int) round($baselineY), function ($font) use ($fontFile, $size, $color, $align, $rotation) {
+                $font->file($fontFile);
+                $font->size($size);
+                $font->color($color);
+                $font->align($align);
+                $font->valign('bottom');
+                $font->angle(-$rotation);
+            });
+        }
     }
 
     private function wrapTextToWidth(string $text, string $fontFile, float $size, int $maxWidth): string

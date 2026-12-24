@@ -1,6 +1,8 @@
 <style>
     <?php
         $certificateFonts = config('certificates.fonts', []);
+        $textAscent = \DavidOghi\CertificateGeneration\Services\CertificateManager::DESIGNER_TEXT_ASCENT_PERCENT;
+        $textDescent = 100 - $textAscent;
         foreach ($certificateFonts as $filename => $font) {
             $fontFamily = 'Certificate '.str_replace(['-', '_'], ' ', pathinfo($filename, PATHINFO_FILENAME));
             $fontUrl = asset('certificate_fonts/' . $filename);
@@ -9,6 +11,9 @@
             echo "    src: url('{$fontUrl}') format('truetype');\n";
             echo "    font-style: normal;\n";
             echo "    font-weight: normal;\n";
+            echo "    ascent-override: {$textAscent}%;\n";
+            echo "    descent-override: {$textDescent}%;\n";
+            echo "    line-gap-override: 0%;\n";
             echo "    font-display: swap;\n";
             echo "}\n";
         }
@@ -293,7 +298,6 @@
     .certificate-designer .certificate-element {
         position: absolute;
         box-sizing: border-box;
-        border: 1px solid transparent;
         padding: 0;
         margin: 0;
         cursor: move;
@@ -305,7 +309,7 @@
     }
 
     .certificate-designer .certificate-element.is-selected {
-        border-color: var(--designer-accent);
+        outline: 1px solid var(--designer-accent);
         box-shadow: 0 0 0 3px rgba(37, 99, 235, .15);
     }
 

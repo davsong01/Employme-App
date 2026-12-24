@@ -170,24 +170,4 @@ return [
         ],
     ],
 
-    // Map the designer's font filename to an absolute TTF path. This fork
-    // keeps the legacy project fonts available out of the box.
-    'fonts' => [
-        'Times-New-Roman.ttf' => [
-            'label' => 'Times New Roman',
-            'path' => base_path('public/certificate_fonts/Times-New-Roman.ttf'),
-        ],
-        'Times-New-Roman-Bold.ttf' => [
-            'label' => 'Times New Roman Bold',
-            'path' => base_path('public/certificate_fonts/Times-New-Roman-Bold.ttf'),
-        ],
-        'Pesaro-Bold.ttf' => [
-            'label' => 'Pesaro-Bold',
-            'path' => base_path('public/certificate_fonts/Pesaro-Bold.ttf'),
-        ],
-        'Edwardian-Script-ITC.ttf' => [
-            'label' => 'Edwardian Script ITC',
-            'path' => base_path('public/certificate_fonts/Edwardian-Script-ITC.ttf'),
-        ],
-    ],
 ];

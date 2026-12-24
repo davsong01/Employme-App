@@ -116,7 +116,7 @@ class CertificateTemplateController extends Controller
         }
 
         return redirect()->route($this->routeName('manage.templates.edit'), $template)
-            ->with('success', 'Certificate template updated successfully.');
+            ->with('success', 'Certificate template updated.');
     }
 
     public function destroy(string|int $template)
