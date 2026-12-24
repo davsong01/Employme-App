@@ -334,7 +334,7 @@
                         <th>Title</th>
                         <th>Fee</th>
                         <th>Dates</th>
-                        <th>Participants</th>
+                        <th>Program Details</th>
                         <th>Status</th>
                         <th>Actions</th>
                     </tr>
@@ -432,6 +432,7 @@
                                 <div><strong>Full:</strong> {{ $program->fully_paid }}</div>
                                 <div><strong>Materials:</strong> {{ $program->materials->count() }}</div>
                                 <div><strong>Modules:</strong> {{ $program->modules->count() }}</div>
+                                <div><strong>Generated certificates:</strong> {{ $program->certificates_count }}</div>
                             </td>
                             <td class="align-top">
                                 @if($program->status == 1)

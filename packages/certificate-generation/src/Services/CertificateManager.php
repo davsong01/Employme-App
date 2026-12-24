@@ -639,6 +639,7 @@ class CertificateManager
             $text = mb_strtoupper($text);
         }
 
+        $firstBaseline = $size * self::DESIGNER_TEXT_ASCENT_PERCENT / 100;
         $pointSize = max(1, (int) ceil($size * 0.75));
         if (($element['text_type'] ?? '') === 'name' && $width > 0 && function_exists('imagettfbbox')) {
             $text = preg_replace('/\s+/u', ' ', trim($text)) ?? $text;
@@ -648,8 +649,8 @@ class CertificateManager
                 : 0;
 
             if ($textWidth > $width && $textWidth > 0) {
-                $pointSize = max(6, (int) floor($pointSize * $width / $textWidth));
-                while ($pointSize > 6) {
+                $pointSize = max(1, (int) floor($pointSize * $width / $textWidth));
+                while ($pointSize > 1) {
                     $textBox = imagettfbbox($pointSize, 0, $fontFile, $text);
                     $textWidth = (int) (max($textBox[0], $textBox[2], $textBox[4], $textBox[6]) - min($textBox[0], $textBox[2], $textBox[4], $textBox[6]));
                     if ($textWidth <= $width) {
@@ -665,7 +666,6 @@ class CertificateManager
 
         // Keep the same baseline for every value in a text box. Aligning the
         // top of the visible glyphs puts names and dates on different baselines.
-        $firstBaseline = $size * self::DESIGNER_TEXT_ASCENT_PERCENT / 100;
         $angle = deg2rad($rotation);
         $core = $image->getCore();
         $usesGd = $core instanceof \GdImage;

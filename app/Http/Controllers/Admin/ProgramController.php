@@ -37,12 +37,13 @@ class ProgramController extends Controller
         if (checkRoleHas(['Admin','Grader','Facilitator'])) {
             if(checkRoleHas(['Admin'])){
                 $programs = Program::withPaymentStats()
+                ->withCount('certificates')
                 ->with(['users:id','subPrograms'])
                 ->where('id','<>',1)
                 ->latest()
                 ->get();
             }else{
-                $programs = resolveAuthUser()->userTrainings()->get();
+                $programs = resolveAuthUser()->userTrainings()->withCount('certificates')->get();
             }
 
             return view('dashboard.admin.programs.index', compact('programs', 'i'));
