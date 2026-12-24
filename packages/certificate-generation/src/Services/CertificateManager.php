@@ -161,18 +161,29 @@ class CertificateManager
 
         $this->validateSettings($settings);
 
-        $previewDirectory = $this->createPreviewDirectory($scopeSubject, $previewKey);
-        $certificateNumber = $this->generateCertificateNumber($scopeKey);
-        $sample = $this->buildSampleData($merged['supported_modules'] ?? null);
-
-        $rendered = $this->render(
-            template: $template ?? $this->newTemplate([
+        // Preview must render the submitted designer state, including edits that
+        // have not been saved to the template yet. render() reads its settings
+        // from the template model, so render a transient copy for this request.
+        if ($template) {
+            $renderTemplate = clone $template;
+            $renderTemplate->settings = $settings;
+            $renderTemplate->certificate_template = $background;
+        } else {
+            $renderTemplate = $this->newTemplate([
                 ...$this->scope->attributes($scopeSubject),
                 'certificate_template' => $background,
                 'settings' => $settings,
                 'supported_modules' => $merged['supported_modules'] ?? null,
                 'status' => true,
-            ]),
+            ]);
+        }
+
+        $previewDirectory = $this->createPreviewDirectory($scopeSubject, $previewKey);
+        $certificateNumber = $this->generateCertificateNumber($scopeKey);
+        $sample = $this->buildSampleData($merged['supported_modules'] ?? null);
+
+        $rendered = $this->render(
+            template: $renderTemplate,
             data: $sample,
             outputDirectory: $previewDirectory,
             certificateNumber: $certificateNumber,
