@@ -614,7 +614,10 @@ class CertificateManager
         $left = (int) round(((float) ($element['left'] ?? $element['auto_certificate_left_offset'] ?? 0)) * $scale['x']);
         $y = (int) round(((float) ($element['top'] ?? $element['auto_certificate_top_offset'] ?? 0)) * $scale['y']);
         $width = (int) round(((float) ($element['width'] ?? 0)) * $scale['x']);
-        $size = (float) ($element['font_size'] ?? $element['auto_certificate_name_font_size'] ?? 24) * max($scale['x'], $scale['y']);
+        // Font size controls glyph height. Scale it with the canvas' vertical
+        // mapping so text height stays aligned with the designer when the
+        // background image and canvas have slightly different aspect ratios.
+        $size = (float) ($element['font_size'] ?? $element['auto_certificate_name_font_size'] ?? 24) * $scale['y'];
         $color = $this->normalizeHexColor($element['color'] ?? $element['auto_certificate_color'] ?? '#000000');
         $align = strtolower((string) ($element['align'] ?? $element['text_align'] ?? 'left'));
         $align = in_array($align, ['left', 'center', 'right'], true) ? $align : 'left';
