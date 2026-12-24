@@ -467,6 +467,7 @@
                         <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="certificates-bulk-actions">
                             <li><button class="dropdown-item" type="button" data-certificate-action="enable">Enable selected</button></li>
                             <li><button class="dropdown-item" type="button" data-certificate-action="disable">Disable selected</button></li>
+                            <li><button class="dropdown-item" type="button" data-certificate-action="regenerate">Regenerate certificates</button></li>
                             <li><button class="dropdown-item text-danger" type="button" data-certificate-action="delete">Delete selected</button></li>
                         </ul>
                     </div>
@@ -647,6 +648,14 @@
                                         <a data-bs-toggle="tooltip" data-placement="top" title="Download certificate" class="btn btn-outline-primary btn-sm" href="{{ url('download-certificate/' . $certificate->file) }}">
                                             <i class="fa fa-download"></i>
                                         </a>
+                                        <form action="{{ route('certificates.bulk-action') }}" method="POST" class="m-0" onsubmit="return confirm('Regenerate this certificate using the current template settings?');">
+                                            @csrf
+                                            <input type="hidden" name="bulk_action" value="regenerate">
+                                            <input type="hidden" name="certificate_ids[]" value="{{ $certificate->id }}">
+                                            <button type="submit" class="btn btn-outline-info btn-sm" data-bs-toggle="tooltip" title="Regenerate certificate" aria-label="Regenerate certificate">
+                                                <i class="fa fa-refresh"></i>
+                                            </button>
+                                        </form>
                                         <form action="{{ route('certificates.destroy', $certificate->id) }}" method="POST" onsubmit="return confirm('Are you really sure?');" class="m-0">
                                             @csrf
                                             @method('DELETE')
@@ -888,6 +897,7 @@
                 const messages = {
                     enable: 'Enable the selected certificates?',
                     disable: 'Disable the selected certificates?',
+                    regenerate: 'Regenerate the selected certificates using the current template settings?',
                     delete: 'Delete the selected certificates? This cannot be undone.'
                 };
 

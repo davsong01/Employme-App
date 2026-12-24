@@ -257,6 +257,7 @@ class CertificateController extends Controller
 
     public function bulkAction(Request $request)
     {
+        abort_unless(checkRoleHas(['Admin', 'Grader', 'Facilitator']), 403);
         $certificateIds = (array) $request->input('certificate_ids', []);
         $bulkAction = $request->input('bulk_action');
 
@@ -264,7 +265,7 @@ class CertificateController extends Controller
             return back()->with('error', 'Please select at least one certificate.');
         }
 
-        if (! in_array($bulkAction, ['enable', 'disable', 'delete'], true)) {
+        if (! in_array($bulkAction, ['enable', 'disable', 'delete', 'regenerate'], true)) {
             return back()->with('error', 'Invalid bulk action selected.');
         }
 
@@ -292,6 +293,56 @@ class CertificateController extends Controller
                 'error',
                 'No selected certificates could be updated with your current permissions.'
             );
+        }
+
+        if ($bulkAction === 'regenerate') {
+            set_time_limit(7600);
+            $regenerated = 0;
+            $failed = 0;
+
+            foreach ($certificates as $selectedCertificate) {
+                try {
+                    DB::transaction(function () use ($selectedCertificate) {
+                        $certificate = Certificate::query()->lockForUpdate()->findOrFail($selectedCertificate->id);
+                        $certificate->load(['program', 'user']);
+                        if (! $certificate->user || ! $this->programAllowsAutoCertificateGeneration($certificate->program)) {
+                            throw new \RuntimeException('Participant missing or automatic certificate generation disabled.');
+                        }
+
+                        $generated = generateCertificate(
+                            ['date_issued' => $certificate->date_issued],
+                            $certificate->program_id,
+                            base_path('uploads/certificates'),
+                            $certificate->user,
+                            $certificate,
+                        );
+                        if (! $generated || ! is_file(base_path('uploads/certificates/'.$generated['name']))) {
+                            throw new \RuntimeException('Certificate file could not be generated.');
+                        }
+
+                        $this->createCertificateHistory($certificate);
+                        $certificate->update([
+                            'file' => $generated['name'],
+                            'uploaded_by' => $this->certificateUploadedById(),
+                            'uploaded_at' => now(),
+                        ]);
+                    });
+                    $regenerated++;
+                } catch (\Throwable $exception) {
+                    $failed++;
+                    Log::warning('Certificate regeneration failed.', [
+                        'certificate_id' => $selectedCertificate->id,
+                        'error' => $exception->getMessage(),
+                    ]);
+                }
+            }
+
+            $message = "{$regenerated} certificate(s) regenerated.";
+            if ($failed > 0) {
+                $message .= " {$failed} could not be regenerated. Check the program's automatic certificate settings.";
+            }
+
+            return back()->with($failed > 0 ? 'error' : 'message', $message);
         }
 
         if ($bulkAction === 'delete') {
