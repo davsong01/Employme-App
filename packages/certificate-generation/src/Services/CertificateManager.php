@@ -639,8 +639,27 @@ class CertificateManager
             $text = mb_strtoupper($text);
         }
 
-        $pointSize = max(1, ceil($size * 0.75));
-        if ($width > 0) {
+        $pointSize = max(1, (int) ceil($size * 0.75));
+        if (($element['text_type'] ?? '') === 'name' && $width > 0 && function_exists('imagettfbbox')) {
+            $text = preg_replace('/\s+/u', ' ', trim($text)) ?? $text;
+            $textBox = imagettfbbox($pointSize, 0, $fontFile, $text);
+            $textWidth = is_array($textBox)
+                ? (int) (max($textBox[0], $textBox[2], $textBox[4], $textBox[6]) - min($textBox[0], $textBox[2], $textBox[4], $textBox[6]))
+                : 0;
+
+            if ($textWidth > $width && $textWidth > 0) {
+                $pointSize = max(6, (int) floor($pointSize * $width / $textWidth));
+                while ($pointSize > 6) {
+                    $textBox = imagettfbbox($pointSize, 0, $fontFile, $text);
+                    $textWidth = (int) (max($textBox[0], $textBox[2], $textBox[4], $textBox[6]) - min($textBox[0], $textBox[2], $textBox[4], $textBox[6]));
+                    if ($textWidth <= $width) {
+                        break;
+                    }
+                    $pointSize--;
+                }
+                $size = $pointSize / 0.75;
+            }
+        } elseif ($width > 0) {
             $text = $this->wrapTextToWidth($text, $fontFile, $pointSize, $width);
         }
 
