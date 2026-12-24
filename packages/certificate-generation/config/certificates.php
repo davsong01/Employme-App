@@ -194,5 +194,17 @@ return [
             'label' => 'Edwardian Script ITC',
             'path' => base_path('public/certificate_fonts/Edwardian-Script-ITC.ttf'),
         ],
+        'Arial.ttf' => [
+            'label' => 'Arial',
+            'path' => base_path('public/certificate_fonts/Arial.ttf'),
+        ],
+        'Helvetica-Neue-Medium.ttf' => [
+            'label' => 'Helvetica Neue',
+            'path' => base_path('public/certificate_fonts/Helvetica-Neue-Medium.ttf'),
+        ],
+        'Helvetica-Neue-Bold.ttf' => [
+            'label' => 'Helvetica Neue Bold',
+            'path' => base_path('public/certificate_fonts/Helvetica-Neue-Bold.ttf'),
+        ],
     ],
 ];

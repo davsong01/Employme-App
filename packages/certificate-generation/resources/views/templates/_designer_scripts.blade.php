@@ -439,6 +439,9 @@
             'times-new-roman-bold.ttf': '"Certificate Times New Roman Bold", "Times New Roman", serif',
             'pesaro-bold.ttf': '"Certificate Pesaro Bold", "Pesaro", serif',
             'edwardian-script-itc.ttf': '"Certificate Edwardian Script ITC", "Edwardian Script ITC", cursive',
+            'arial.ttf': '"Certificate Arial", Arial, sans-serif',
+            'helvetica-neue-medium.ttf': '"Certificate Helvetica Neue Medium", "Helvetica Neue", Arial, sans-serif',
+            'helvetica-neue-bold.ttf': '"Certificate Helvetica Neue Bold", "Helvetica Neue", Arial, sans-serif',
         };
 
         if (fontMap[key]) {
