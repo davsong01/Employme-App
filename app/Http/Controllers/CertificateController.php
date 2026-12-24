@@ -302,15 +302,18 @@ class CertificateController extends Controller
 
             foreach ($certificates as $selectedCertificate) {
                 try {
-                    DB::transaction(function () use ($selectedCertificate) {
+                    $oldFile = DB::transaction(function () use ($selectedCertificate) {
                         $certificate = Certificate::query()->lockForUpdate()->findOrFail($selectedCertificate->id);
                         $certificate->load(['program', 'user']);
-                        if (! $certificate->user || ! $this->programAllowsAutoCertificateGeneration($certificate->program)) {
-                            throw new \RuntimeException('Participant missing or automatic certificate generation disabled.');
+                        if (! $certificate->user || ! $certificate->program) {
+                            throw new \RuntimeException('The certificate participant or program is missing.');
                         }
 
                         $generated = generateCertificate(
-                            ['date_issued' => $certificate->date_issued],
+                            [
+                                'date_issued' => $certificate->date_issued,
+                                '_regeneration' => true,
+                            ],
                             $certificate->program_id,
                             base_path('uploads/certificates'),
                             $certificate->user,
@@ -321,12 +324,23 @@ class CertificateController extends Controller
                         }
 
                         $this->createCertificateHistory($certificate);
+                        $oldFile = $certificate->file;
                         $certificate->update([
                             'file' => $generated['name'],
                             'uploaded_by' => $this->certificateUploadedById(),
                             'uploaded_at' => now(),
                         ]);
+
+                        return $oldFile;
                     });
+
+                    if ($oldFile && $oldFile !== $generated['name']) {
+                        $certificateDirectory = realpath(base_path('uploads/certificates'));
+                        $oldPath = realpath(base_path('uploads/certificates/'.basename($oldFile)));
+                        if ($certificateDirectory && $oldPath && str_starts_with($oldPath, $certificateDirectory.DIRECTORY_SEPARATOR) && is_file($oldPath)) {
+                            unlink($oldPath);
+                        }
+                    }
                     $regenerated++;
                 } catch (\Throwable $exception) {
                     $failed++;

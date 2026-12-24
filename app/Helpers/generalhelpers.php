@@ -388,7 +388,7 @@ if (!function_exists("generatePackageCertificate")) {
             throw new \Exception('Certificate designer template not found for this program.');
         }
 
-        if (! programAutoCertificateEnabled($program)) {
+        if (! certificateRequestInput($request, '_regeneration', false) && ! programAutoCertificateEnabled($program)) {
             throw new \Exception('Auto certificate generation is disabled for this program.');
         }
 
@@ -475,7 +475,8 @@ if (!function_exists("generateLegacyCertificate")) {
             $certificate_number = "CERT-" . rand(111111, 999999);
         }
 
-        if (! programAutoCertificateEnabled($program, is_array($certificate_settings) ? $certificate_settings : [])) {
+        if (! certificateRequestInput($request, '_regeneration', false)
+            && ! programAutoCertificateEnabled($program, is_array($certificate_settings) ? $certificate_settings : [])) {
             throw new \Exception('Auto certificate generation is disabled for this program.');
         }
 

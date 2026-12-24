@@ -653,7 +653,7 @@
                                             <input type="hidden" name="bulk_action" value="regenerate">
                                             <input type="hidden" name="certificate_ids[]" value="{{ $certificate->id }}">
                                             <button type="submit" class="btn btn-outline-info btn-sm" data-bs-toggle="tooltip" title="Regenerate certificate" aria-label="Regenerate certificate">
-                                                <i class="fa fa-refresh"></i>
+                                                <i class="fa fa-repeat" aria-hidden="true"></i>
                                             </button>
                                         </form>
                                         <form action="{{ route('certificates.destroy', $certificate->id) }}" method="POST" onsubmit="return confirm('Are you really sure?');" class="m-0">
