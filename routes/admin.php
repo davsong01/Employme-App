@@ -47,6 +47,7 @@ Route::middleware(['admin.access'])->group(function () {
         Route::get('certificate-payment-proofs/{proof}/file', [\App\Http\Controllers\CertificatePaymentController::class, 'proofFile'])->whereNumber('proof')->name('certificate.payment.proofs.file');
         Route::post('certificate-payment-proofs/{proof}/review', [\App\Http\Controllers\CertificatePaymentController::class, 'review'])->whereNumber('proof')->name('certificate.payment.proofs.review');
         Route::get('waacsp-applications', [\App\Http\Controllers\WaacspMembershipApplicationController::class, 'adminIndex'])->name('admin.waacsp-applications.index');
+        Route::post('waacsp-applications/test-connection', [\App\Http\Controllers\WaacspMembershipApplicationController::class, 'adminTestConnection'])->name('admin.waacsp-applications.test-connection');
         Route::post('waacsp-applications/{application}/resend', [\App\Http\Controllers\WaacspMembershipApplicationController::class, 'adminResend'])->whereNumber('application')->name('admin.waacsp-applications.resend');
         Route::get('email-logs', [\App\Http\Controllers\Admin\EmailLogController::class, 'index'])->name('admin.email-logs.index');
         Route::delete('email-logs', [\App\Http\Controllers\Admin\EmailLogController::class, 'clear'])->name('admin.email-logs.clear');

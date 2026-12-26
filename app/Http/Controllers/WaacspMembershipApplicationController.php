@@ -123,6 +123,37 @@ class WaacspMembershipApplicationController extends Controller
         return view('dashboard.admin.waacsp-applications.index', compact('applications', 'programs'));
     }
 
+    public function adminTestConnection()
+    {
+        abort_unless(checkRoleHas(['Admin', 'Grader', 'Facilitator']), 403);
+        abort_unless(canUserAccessPermission(['admin.waacsp-applications.index'])['admin.waacsp-applications.index'], 403);
+
+        $url = config('services.waacsp_membership.api_url');
+        $token = Settings::value('token') ?: config('services.waacsp_membership.api_token');
+
+        if (!$url || !$token) {
+            return back()->with('error', 'Connection test could not run because the WAACSP API URL or token is not configured.');
+        }
+
+        try {
+            $response = Http::acceptJson()
+                ->withToken($token)
+                ->connectTimeout(5)
+                ->timeout(10)
+                ->post($url, []);
+
+            if ($response->successful() || $response->status() === 422) {
+                return back()->with('message', 'Connection successful. The WAACSP API is reachable and accepted the configured token.');
+            }
+
+            $details = trim(strip_tags((string) ($response->json('message') ?: $response->body())));
+            return back()->with('error', 'Connection test failed (HTTP '.$response->status().'). '.\Illuminate\Support\Str::limit($details, 250));
+        } catch (\Throwable $exception) {
+            report($exception);
+            return back()->with('error', 'Connection test failed. The WAACSP API could not be reached: '.\Illuminate\Support\Str::limit($exception->getMessage(), 250));
+        }
+    }
+
     public function adminResend(WaacspMembershipApplication $application)
     {
         abort_unless(checkRoleHas(['Admin', 'Grader', 'Facilitator']), 403);

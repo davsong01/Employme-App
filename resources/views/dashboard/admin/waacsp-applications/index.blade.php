@@ -10,11 +10,17 @@
                     <h5 class="card-title mb-1">WAACSP Application Log</h5>
                     <p class="text-muted mb-0">Review delivery status and resend applications that WAACSP did not accept.</p>
                 </div>
-                <form method="GET" action="{{ route('admin.waacsp-applications.index') }}" class="d-flex flex-wrap gap-2">
-                    @foreach(['all' => 'All', 'sent' => 'Sent', 'failed' => 'Failed', 'pending' => 'Pending'] as $status => $label)
-                        <button type="submit" @if($status !== 'all') name="status" value="{{ $status }}" @endif class="btn btn-sm {{ request('status', 'all') === $status ? 'btn-primary' : 'btn-outline-primary' }}">{{ $label }}</button>
-                    @endforeach
-                </form>
+                <div class="d-flex flex-wrap gap-2">
+                    <form method="GET" action="{{ route('admin.waacsp-applications.index') }}" class="d-flex flex-wrap gap-2">
+                        @foreach(['all' => 'All', 'sent' => 'Sent', 'failed' => 'Failed', 'pending' => 'Pending'] as $status => $label)
+                            <button type="submit" @if($status !== 'all') name="status" value="{{ $status }}" @endif class="btn btn-sm {{ request('status', 'all') === $status ? 'btn-primary' : 'btn-outline-primary' }}">{{ $label }}</button>
+                        @endforeach
+                    </form>
+                    <form method="POST" action="{{ route('admin.waacsp-applications.test-connection') }}">
+                        @csrf
+                        <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="fa fa-plug"></i> Test connection</button>
+                    </form>
+                </div>
             </div>
             <div class="table-responsive">
                 <table id="myTable" class="table table-striped table-bordered align-middle" style="width:100%">
