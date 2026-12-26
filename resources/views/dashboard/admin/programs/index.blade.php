@@ -363,6 +363,11 @@
                             </td>
                             <td class="align-top">
                                 <div class="program-title">{{ $program->p_name }}</div>
+                                <div class="small mt-1">
+                                    <a href="{{ route('upload-proof-of-payment', ['program_id' => $program->id]) }}" target="_blank" rel="noopener">
+                                        <i class="fa fa-upload me-1"></i> Upload proof of payment
+                                    </a>
+                                </div>
                                 <div class="program-copy mt-1">
                                     @if($program->parent)
                                         <div class="mb-1">

@@ -101,6 +101,11 @@
                                     <div class="mb-1">
                                         <strong class="text-dark h6">{{ $group->p_name }}</strong>
                                     </div>
+                                    <div class="small mb-2">
+                                        <a href="{{ route('upload-proof-of-payment', ['group_id' => $group->id]) }}" target="_blank" rel="noopener">
+                                            <i class="fa fa-upload me-1"></i> Upload proof of payment
+                                        </a>
+                                    </div>
                                 
                                     @if ($group->programs->isNotEmpty())
                                     <ul class="list-unstyled small text-dark mb-2">

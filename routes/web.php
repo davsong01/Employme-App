@@ -111,20 +111,27 @@ Route::middleware(['web.access'])->group(function () {
     Route::get('download-certificate/{filename}', [CertificateController::class, 'download']);
     
     Route::get('uploads/{filename}', function ($filename) {
-        $decodedFilename = base64_decode($filename);
-        
-        $realpath = base_path('uploads') . '/' . $decodedFilename;
-    
-        if (!File::exists($realpath)) {
+        $uploadsRoot = realpath(base_path('uploads'));
+        if (!$uploadsRoot) {
             abort(404, 'File not found');
         }
-    
-        $mimeType = File::mimeType($realpath);
-    
+
+        $requestedPath = ltrim(rawurldecode($filename), '/');
+        $realpath = realpath($uploadsRoot . DIRECTORY_SEPARATOR . $requestedPath);
+
+        // Older links pass a base64-encoded relative path; POP history links pass the path directly.
+        if ((!$realpath || !is_file($realpath)) && ($decodedFilename = base64_decode($filename, true)) !== false) {
+            $realpath = realpath($uploadsRoot . DIRECTORY_SEPARATOR . ltrim($decodedFilename, '/'));
+        }
+
+        if (!$uploadsRoot || !$realpath || !is_file($realpath) || !str_starts_with($realpath, $uploadsRoot . DIRECTORY_SEPARATOR)) {
+            abort(404, 'File not found');
+        }
+
         return response()->file($realpath, [
-            'Content-Type' => $mimeType
+            'Content-Type' => File::mimeType($realpath),
         ]);
-    });
+    })->where('filename', '.*');
     
     Route::get('/thanks', function() {
         return view('emails.thankyou');

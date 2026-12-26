@@ -64,15 +64,17 @@
         
         <?php
             $data = session()->get('data');
-            $extraCurrencies = $data['extraCurrencies']['array'] ?? [];
-            $transaction = $data['transaction'] ?? null;
+            $extraCurrencies = !empty($linkTransaction)
+                ? ($linkExtraCurrencies ?? [])
+                : ($data['extraCurrencies']['array'] ?? []);
+            $transaction = $linkTransaction ?? ($data['transaction'] ?? null);
             $groups = $data['groups'] ?? $groups;
             
         ?>
-        @if(session()->get('data'))
+        @if(session()->get('data') || !empty($linkTransaction))
             <div class="checkout__form transfer">
                 <div class="b_transfer" style="font-size: 20px;background: #040080;color: white;padding: 20px;">
-                    Please pay &#8358;{{ number_format($transaction->amount) }} (or the appropriate amount in your local currency) into the appropraite account below: <br>
+                    Please pay {{ $currency . number_format($transaction->amount) }} (or the appropriate amount in your local currency) into the appropriate account below: <br>
                     <?php $training_id = $transaction->program_id; ?>
                     <div id="nigeria" style="border-radius: 5px;background: #f2f2e8;color: black;padding: 15px;margin: 5px;">
                         <h4 style="">Nigeria (Naira Payment) - <span style="color:red">&#8358;{{ number_format($transaction->amount) }}</span> 
@@ -268,7 +270,7 @@
                                                 $groupEarlyBirdActive = method_exists($group, 'isEarlyBirdActive') && $group->isEarlyBirdActive() && (float) $group->e_amount > 0;
                                             @endphp
                                             <option value="{{ $group->id }}"
-                                                {{ (!empty($transaction) && $transaction->program_id == $group->id) ? 'selected' : '' }}>
+                                                {{ (!empty($transaction) && $transaction->is_package && $transaction->program_id == $group->id) ? 'selected' : '' }}>
                                                 {{ $group->p_name }} | ({{ $currency . number_format($group->p_amount) }})
                                                 @if($groupEarlyBirdActive)
                                                     - Early Bird: {{ $currency . number_format($group->e_amount) }}
@@ -288,7 +290,7 @@
                                             @php
                                                 $trainingEarlyBirdActive = method_exists($training, 'isEarlyBirdActive') && $training->isEarlyBirdActive() && (float) $training->e_amount > 0;
                                             @endphp
-                                            <option value="{{ $training->id }}" {{ ($transaction && $transaction->program_id == $training->id) ? 'selected' : '' }}>
+                                            <option value="{{ $training->id }}" {{ ($transaction && !$transaction->is_package && $transaction->program_id == $training->id) ? 'selected' : '' }}>
                                                 {{ $training->p_name }} | ({{ $currency . number_format($training->p_amount) }}
                                                 @if($trainingEarlyBirdActive)
                                                     - Early Bird: {{ $currency . number_format($training->e_amount) }}
@@ -318,7 +320,7 @@
                             <div class="col-lg-12">
                                 <div class="checkout__input">
                                     <p>Amount (Enter integers only)<span>*</span></p>
-                                    <input type="number" class="form-control" name="amount" id="amount" value="{{ session()->get('data')['amount'] ??  old('amount') }}" min=1 required>
+                                    <input type="number" class="form-control" name="amount" id="amount" value="{{ $linkTransaction->amount ?? (session()->get('data')['amount'] ?? old('amount')) }}" min=1 required>
                                 </div>
                             </div>
                         </div>

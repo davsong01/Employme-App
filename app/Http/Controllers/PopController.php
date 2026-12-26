@@ -157,16 +157,46 @@ class PopController extends Controller
             })
             ->get();
 
+        // A direct POP link can preselect one training or package and show its payment instructions.
+        $selectedType = null;
+        $selectedItem = null;
+        if (request()->filled('group_id')) {
+            $selectedItem = Group::find(request()->query('group_id'));
+            $selectedType = $selectedItem ? 'package' : null;
+            if ($selectedItem && ! $groups->contains('id', $selectedItem->id)) {
+                $groups->push($selectedItem);
+            }
+        } elseif (request()->filled('program_id') || request()->filled('training_id')) {
+            $selectedItem = Program::find(request()->query('program_id', request()->query('training_id')));
+            $selectedType = $selectedItem ? 'training' : null;
+            if ($selectedItem && ! $trainings->contains('id', $selectedItem->id)) {
+                $trainings->push($selectedItem);
+            }
+        }
+
         if (isset(session()->get('data')['metadata']['pid'])) {
             $accounts = getAccounts(session()->get('data')['metadata']['pid']);
+        } elseif ($selectedItem) {
+            $accounts = getAccounts($selectedItem->id);
         } else {
             $accounts = getAccounts();
         }
 
+        $linkTransaction = $selectedItem ? (object) [
+            'program_id' => $selectedItem->id,
+            'is_package' => $selectedType === 'package',
+            'amount' => (float) ($selectedItem->p_amount ?? 0),
+        ] : null;
+        $linkExtraCurrencies = $selectedItem
+            ? getAmountExtraCurrencies($selectedItem)['array']
+            : [];
+
         return view('pop')
             ->with('trainings', $trainings)
             ->with('groups', $groups)
-            ->with('accounts', $accounts);
+            ->with('accounts', $accounts)
+            ->with('linkTransaction', $linkTransaction)
+            ->with('linkExtraCurrencies', $linkExtraCurrencies);
     }
 
     // public function store(Request $request)
