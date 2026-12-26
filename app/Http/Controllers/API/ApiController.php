@@ -16,111 +16,95 @@ use App\Services\CertificateService;
 class ApiController extends Controller
 {
     public function show(Request $request)
-    { 
-        if($request->ref == md5('PASSWACSP_#12345')){
+    {
+        $providedReference = (string) $request->input('ref');
+        if (!hash_equals(md5('PASSWACSP_#12345'), $providedReference)) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized Access.'], 401);
+        }
 
-            $users = User::with('program', 'certificate', 'results')->select('id','name', 'email', 'program_id', 'balance', 'created_at')->where('program_id', '<>', 3)->where('email', $request->email)->where('roles', 'Student')->get();
-        
-            foreach($users as $user){
-            
-                $user['total_ct_score'] = 0;
-                $user['total_cert_score'] = 0;
-                $user['program_score_settings'] = 0;
-                $user['total_email_test_score'] = 0;
-                
-                $user['class_test_module_count'] = Module::where('program_id', $user->program->id)->where('type', 'Class Test')->where('computation_status', 1)->count();  
-                $user['total_role_play_score'] = 0;
-                if(isset($user->results)){
-                    foreach($user->results as $results){
-                        $user['marked_by'] = $results->marked_by; 
-                        $user['grader'] = $results->grader;
-                        $user['total_role_play_score'] = $results->role_play_score + $user['total_role_play_score']; 
-                        $user['total_email_test_score'] = $results->email_test_score + $user['total_email_test_score']; 
+        $request->validate(['email' => 'required|email']);
+        $user = User::with(['program.scoresettings', 'certificate', 'results.module'])
+            ->where('program_id', '<>', 3)
+            ->where('email', $request->email)
+            ->where('roles', 'Student')
+            ->latest('created_at')
+            ->first();
 
-                    $user['module'] = $results->module->id;
-                        if($results->module->type == 'Class Test'){
-                            $user['total_ct_score'] = $results->class_test_score + $user['total_ct_score']; 
-                            //$user['modules'] = $results->module->count();
-                            $user['program_score_settings'] = $results->program->scoresettings->class_test;
-                            //print_r( $results->module->questions->count());
-                            $user['program_score_settings'] = $results->program->scoresettings->class_test;
-                           
-                            $u =  Module::where('computation_status', 1)->get();
-                            $obtainable = array();
-                            foreach($u as $t){
-                                $questions = array_push($obtainable, $t->questions->count());
-                            }
-                            $obtainable = array_sum($obtainable);
-                            
-                            $user['test_score'] = ($user['total_ct_score'] * $user['program_score_settings'] ) / $obtainable;
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No Employme student record was found for this email address.',
+            ], 404);
+        }
 
-                            $user['test_score'] = round($user['test_score'] , 0);
-                   
-                        }
-                        
-                        if($results->module->type == 'Certification Test'){
-                            $user['result_id'] = $results->id;
-                        }
-                        
-                        $user['total_cert_score'] = $results->certification_test_score + $user['total_cert_score']; 
-                        
-                        $user['total_scores'] = $user['total_cert_score'] + $user['test_score'] + $user['total_email_test_score'] + $user['total_role_play_score'];  
-                    } 
-                }
-        
+        if (!$user->program) {
+            return response()->json([
+                'success' => false,
+                'message' => 'The Employme student record has no training program attached.',
+            ], 422);
+        }
+
+        $classTestScore = 0;
+        $certificationScore = 0;
+        $emailTestScore = 0;
+        $rolePlayScore = 0;
+        $hasClassTest = false;
+        foreach ($user->results ?? [] as $result) {
+            $module = $result->module;
+            if (!$module) {
+                continue;
             }
-            
-            $participant['score'] = $user['total_scores'];
-            $participant['rating'] = $this->calculateRating($user['total_scores'], $user->program->id);
-            $participant['id'] = $user->id;
-            $participant['name'] = $user->name;
-            $participant['email'] = $user->email;
-            $participant['training'] = $user->program->p_name;
-            $participant['balance'] = $user->balance;
-            $participant['registered'] = $user->certificate->created_at;
-            
-            // dd($participant['score']);
-            if( $participant['score'] < 75){
-                $message = "<strong style='color:red'>NOT CERTIFIED on ". config('app.name')."</strong>";
-            }else if( $participant['score'] >= 75){
-                $message = "<strong style='color:green'>CERTIFIED on ". config('app.name')."</strong>";
-            }
-            
 
-            $response = ['success' => true, 'data' => $participant,'message' => $message,];
-            
-            return response()->json($response, 200);
-        
-        }return response()->json(['success' => false,'message' => 'Unauthorized Access',], 401);  
+            $rolePlayScore += (float) ($result->role_play_score ?? 0);
+            $emailTestScore += (float) ($result->email_test_score ?? 0);
+            $certificationScore += (float) ($result->certification_test_score ?? 0);
+
+            if ($module->type === 'Class Test') {
+                $hasClassTest = true;
+                $classTestScore += (float) ($result->class_test_score ?? 0);
+            }
+        }
+
+        $testScore = 0;
+        if ($hasClassTest) {
+            $obtainable = Module::where('program_id', $user->program_id)
+                ->where('type', 'Class Test')
+                ->where('computation_status', 1)
+                ->withCount('questions')
+                ->get()
+                ->sum('questions_count');
+            $classTestWeight = (float) ($user->program->scoresettings->class_test ?? 0);
+            if ($obtainable > 0) {
+                $testScore = (int) round(($classTestScore * $classTestWeight) / $obtainable);
+            }
+        }
+
+        $totalScore = $certificationScore + $testScore + $emailTestScore + $rolePlayScore;
+        $registeredAt = $user->certificate?->created_at ?? $user->created_at;
+        $participant = [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'training' => $user->program->p_name,
+            'balance' => $user->balance,
+            'score' => $totalScore,
+            'rating' => $this->calculateRating($totalScore),
+            'registered' => ['date' => $registeredAt],
+        ];
+        $message = $totalScore >= 75
+            ? "<strong style='color:green'>CERTIFIED on ".config('app.name')."</strong>"
+            : "<strong style='color:red'>NOT CERTIFIED on ".config('app.name')."</strong>";
+
+        return response()->json(['success' => true, 'data' => $participant, 'message' => $message]);
     }
 
-    private function calculateRating($score){
-
-        if($score < 74 ){
-            $rating = 'NULL';
-        }
-
-        if($score >= 75 && $score <= 85 ){
-            $rating = 1;
-        }
-
-        if($score >= 86 && $score <= 94 ){
-            $rating = 2;
-        }
-
-        if($score >= 86 && $score <= 94 ){
-            $rating = 3;
-        }
-
-        if($score >= 95 && $score <= 99 ){
-            $rating = 4;
-        }
-
-        if($score == 100){
-            $rating = 5;
-        }
-
-        return $rating;
+    private function calculateRating($score)
+    {
+        if ($score < 75) return 0;
+        if ($score <= 85) return 1;
+        if ($score <= 94) return 3;
+        if ($score <= 99) return 4;
+        return 5;
     }
 
     public function verifyCertificateNumber(Request $request, CertificateService $certificate ){

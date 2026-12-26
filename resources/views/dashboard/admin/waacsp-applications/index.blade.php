@@ -26,7 +26,7 @@
                 <table id="myTable" class="table table-striped table-bordered align-middle" style="width:100%">
                     <thead><tr><th>Date</th><th>Participant</th><th>Membership type</th><th>Programs</th><th>Delivery status</th><th>WAACSP response / error</th><th>Action</th></tr></thead>
                     <tbody>
-                    @forelse($applications as $application)
+                    @foreach($applications as $application)
                         <tr>
                             <td>{{ $application->created_at?->format('d M Y, h:i A') }}</td>
                             <td>{{ $application->user?->name ?? 'Participant removed' }}<br>{{ $application->user?->email }}</td>
@@ -60,12 +60,13 @@
                                 @endif
                             </td>
                         </tr>
-                    @empty
-                        <tr><td colspan="7" class="text-center py-4">No WAACSP applications found.</td></tr>
-                    @endforelse
+                    @endforeach
                     </tbody>
                 </table>
             </div>
+            @if($applications->isEmpty())
+                <p class="text-center text-muted py-4 mb-0">No WAACSP applications found.</p>
+            @endif
             {{ $applications->links() }}
         </div>
     </div>
