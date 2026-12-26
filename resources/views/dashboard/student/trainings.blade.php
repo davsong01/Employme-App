@@ -55,6 +55,7 @@
             </a>
         </div>
         @endif
+        @if(($program->haspost ?? 1) == 1)
         <div class="col-12 col-md-6 col-xl-3">
             <a href="{{ route('participants.tests.index', ['p_id'=>$program->id])}}">
                 <div class="card card-hover h-100 border-0 shadow-sm">
@@ -66,6 +67,7 @@
                 </div>
             </a>
         </div>
+        @endif
     </div>
     
   

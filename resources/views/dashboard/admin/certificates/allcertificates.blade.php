@@ -9,7 +9,7 @@
          </div>
         <div class="card-header">
             <div>
-                <h5 class="card-title"> All Certificates <a href="{{route('certificates.create')}}"><button type="button" class="btn btn-outline-primary">Add New Certificate</button></a></h5> 
+                <h5 class="card-title"> All Certificates <a href="{{route('certificates.create')}}"><button type="button" class="btn btn-outline-primary">Add New Certificate</button></a> <a href="{{ route('certificate.payment.proofs') }}" class="btn btn-outline-secondary">Certificate Payment Proofs</a></h5>
             </div>
         </div>
             <div class="">

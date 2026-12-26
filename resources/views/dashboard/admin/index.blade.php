@@ -28,7 +28,6 @@
                             href="{{ route('admin.home') }}" aria-expanded="false"><i class="mdi mdi-view-dashboard"></i><span
                                 class="hide-menu">Dashboard</span></a>
                 </li>
-                
                 @foreach($allmenus as $allmenu)
                     {{-- Without children --}}
                         @if(empty($allmenu['children']))

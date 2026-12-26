@@ -141,6 +141,60 @@ class EmailContentService
         return compact('subject', 'content');
     }
 
+    public static function certificatePaymentProofContent(array $data): array
+    {
+        $participant = $data['participant'] ?? null;
+        $program = $data['program'] ?? null;
+        $proof = $data['proof'] ?? null;
+        $name = e(data_get($participant, 'name', 'Participant'));
+        $programName = e(data_get($program, 'p_name', 'Program'));
+        $email = e(data_get($participant, 'email', ''));
+        $subject = 'Certificate payment proof submitted — ' . html_entity_decode($programName);
+        $content = '<p>Dear Admin,</p><p>A participant has submitted proof of payment for a monetized certificate.</p>';
+        $content .= '<p><strong>Participant:</strong> ' . $name . '<br><strong>Email:</strong> ' . $email . '<br><strong>Program:</strong> ' . $programName . '<br><strong>Certificate fee:</strong> ' . number_format((float) data_get($proof, 'amount', 0), 2) . '<br><strong>Submitted:</strong> ' . e(data_get($proof, 'created_at')?->format('d M Y, h:i A') ?? now()->format('d M Y, h:i A')) . '</p>';
+        $certificate = $data['certificate'] ?? null;
+        $certificateExists = $certificate !== null;
+        $certificateNumber = data_get($certificate, 'certificate_number') ?: 'Not assigned';
+        $participantAccess = !empty($data['participant_certificate_access']) ? 'Enabled' : 'Disabled';
+        $trainingStatus = $data['training_certificate_status'] ?? 'Unknown';
+        $content .= '<p><strong>Certificate record:</strong> ' . ($certificateExists ? 'Exists' : 'Not generated') . '<br><strong>Certificate number:</strong> ' . e($certificateNumber) . '<br><strong>Participant certificate access:</strong> ' . e($participantAccess) . '<br><strong>Training certificate status:</strong> ' . e($trainingStatus) . '</p>';
+        $content .= '<p><a href="' . e($data['review_url'] ?? config('app.url')) . '">Review certificate payment proof</a></p>';
+
+        return compact('subject', 'content');
+    }
+
+    public static function certificatePaymentProofRejectedContent(array $data): array
+    {
+        $programName = e(data_get($data, 'program.p_name', 'your program'));
+        $adminNote = trim((string) ($data['admin_note'] ?? ''));
+        $subject = 'Certificate payment proof needs to be uploaded again';
+        $content = '<p>Hello ' . e(data_get($data, 'participant.name', 'Participant')) . ',</p>';
+        $content .= '<p>Your certificate payment proof for <strong>' . $programName . '</strong> was not approved. Please upload a new proof so the payment can be reviewed again.</p>';
+        if ($adminNote !== '') {
+            $content .= '<p><strong>Admin note:</strong> ' . nl2br(e($adminNote)) . '</p>';
+        }
+        $content .= '<p><a href="' . e($data['resubmit_url'] ?? config('app.url')) . '">Upload another proof of payment</a></p>';
+        $content .= '<p>Your program access is unchanged while you submit a replacement proof.</p>';
+
+        return compact('subject', 'content');
+    }
+
+    public static function certificatePaymentProofApprovedContent(array $data): array
+    {
+        $participantName = e(data_get($data, 'participant.name', 'Participant'));
+        $programName = e(data_get($data, 'program.p_name', 'your program'));
+        $subject = 'Certificate payment approved';
+        $content = '<p>Hello ' . $participantName . ',</p>';
+        $content .= '<p>Your certificate payment proof for <strong>' . $programName . '</strong> has been approved.</p>';
+        $content .= '<p>Your certificate payment is confirmed and certificate access has been enabled.</p>';
+        if (! empty($data['membership_application_url'])) {
+            $content .= '<p>Your program also includes a WAACSP membership application. <a href="' . e($data['membership_application_url']) . '">Continue to your WAACSP membership application</a>.</p>';
+        }
+        $content .= '<p>Thank you.</p>';
+
+        return compact('subject', 'content');
+    }
+
     public static function manualWalletTopupContent(array $data): array
     {
         $subject = 'Account top up proof of manual payment uploaded';

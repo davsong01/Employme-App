@@ -311,6 +311,29 @@ return [
                 'parentId' => 9
             ],
             [
+                'id' => 124,
+                'name' => 'Certificate Payment Proofs',
+                'route' => 'certificate.payment.proofs',
+                'type' => 'menu',
+                'parentId' => 9
+            ],
+            [
+                'id' => 125,
+                'name' => 'View Certificate Payment Proof',
+                'route' => 'certificate.payment.proofs.file',
+                'type' => 'access',
+                'order' => 1,
+                'parentId' => 9
+            ],
+            [
+                'id' => 126,
+                'name' => 'Review Certificate Payment Proof',
+                'route' => 'certificate.payment.proofs.review',
+                'type' => 'access',
+                'order' => 2,
+                'parentId' => 9
+            ],
+            [
                 'id' => 111,
                 'name' => 'Edit/Update Proof of Payment',
                 'route' => 'pop.edit',
@@ -494,6 +517,15 @@ return [
                 'type' => 'menu',
                 'order' => 10,
                 'icon_class' => 'fas fa-shield-alt',
+                'parentId' => null
+            ],
+            [
+                'id' => 56,
+                'name' => 'WAACSP Applications',
+                'route' => 'admin.waacsp-applications.index',
+                'type' => 'menu',
+                'order' => 10.5,
+                'icon_class' => 'fas fa-id-card',
                 'parentId' => null
             ],
             [

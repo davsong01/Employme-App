@@ -83,7 +83,8 @@ class SettingsController extends Controller
             'allow_whatsapp_chat' => 'required',
             'allow_transfer_button' => 'required',
             'email_provider' => 'required',
-            'site_access_settings' => 'required'
+            'site_access_settings' => 'required',
+            'waacsp_membership_status' => 'required|in:yes,no',
         ]);
 
         

@@ -25,6 +25,11 @@ return [
         'token' => env('POSTMARK_TOKEN'),
     ],
 
+    'waacsp_membership' => [
+        'api_url' => env('WAACSP_MEMBERSHIP_API_URL', 'https://thewaacsp.com/api/membership-applications'),
+        'api_token' => env('WAACSP_MEMBERSHIP_API_TOKEN'),
+    ],
+
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),
         'secret' => env('AWS_SECRET_ACCESS_KEY'),

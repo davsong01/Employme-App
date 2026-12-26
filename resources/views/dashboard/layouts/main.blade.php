@@ -615,6 +615,15 @@
             border-radius: 5px !important;
         }
     </style>
+    <style>
+        .waacsp-apply-panel{margin:24px 28px 0;padding:24px 28px;border-radius:18px;background:linear-gradient(115deg,#102b3f 0%,#164d58 56%,#147d72 100%);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:24px;box-shadow:0 12px 30px rgba(16,43,63,.16)}
+        .waacsp-apply-eyebrow{display:inline-flex;align-items:center;gap:8px;color:#a9f0d7;font-size:.72rem;font-weight:700;letter-spacing:.12em}
+        .waacsp-apply-copy h2{margin:8px 0 4px;color:#fff;font-size:1.35rem;font-weight:700}
+        .waacsp-apply-copy p{margin:0;color:rgba(255,255,255,.78)}
+        .waacsp-apply-button{display:inline-flex;align-items:center;gap:12px;white-space:nowrap;border-radius:10px;padding:13px 18px;background:#fff;color:#123d48;text-decoration:none;font-weight:700;transition:transform .2s ease,box-shadow .2s ease}
+        .waacsp-apply-button:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(0,0,0,.16);color:#123d48}
+        @media(max-width:767px){.waacsp-apply-panel{margin:16px 14px 0;padding:20px;align-items:flex-start;flex-direction:column}.waacsp-apply-button{width:100%;justify-content:center;white-space:normal}}
+    </style>
 </head>
 
 <body>
@@ -653,6 +662,23 @@
         @yield('dashboard')
 
         <div class="page-wrapper">
+            @if(isset($program) && $program && !request()->routeIs('participants.waacsp-membership.*') && checkRoleHas(['Student']) && \App\Models\Settings::value('waacsp_membership_status') === 'yes' && $program->allow_waacsp_membership === 'yes' && in_array($program->waacsp_membership_type, ['Associate', 'Certified', 'Professional', 'Fellow'], true))
+                @php
+                    $waacspCertificateAccess = $program->waacsp_membership_requires_paid_certificate === 'yes'
+                        ? \Illuminate\Support\Facades\DB::table('certificate_payment_proofs')->where('program_id', $program->id)->where('user_id', resolveAuthUser()->id)->where('status', 'approved')->exists()
+                        : (int) \Illuminate\Support\Facades\DB::table('program_user')->where('program_id', $program->id)->where('user_id', resolveAuthUser()->id)->value('show_certificate') === 1;
+                @endphp
+                @if($waacspCertificateAccess)
+                    <div class="waacsp-apply-panel">
+                        <div class="waacsp-apply-copy">
+                            <span class="waacsp-apply-eyebrow"><i class="fas fa-award"></i> PROFESSIONAL MEMBERSHIP</span>
+                            <h2>Take your next step with WAACSP</h2>
+                            <p>You’re eligible to apply for {{ $program->waacsp_membership_type }} membership through {{ $program->p_name }}.</p>
+                        </div>
+                        <a class="waacsp-apply-button" href="{{ route('participants.waacsp-membership.index') }}">Start your application <i class="fas fa-arrow-right"></i></a>
+                    </div>
+                @endif
+            @endif
             @yield('content')
             @include('dashboard.layouts.footer')
         </div>

@@ -163,6 +163,30 @@
                                         <small style="color:red">{{ $errors->first('p_end')}}</small>
                                     </div>
                                 </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label>Does Program have post class tests?</label>
+                                        <select name="haspost" class="form-control" id="haspost" required>
+                                            <option value="1" {{ ($program->haspost ?? 1) == 1 ? 'selected' : '' }}>Yes</option>
+                                            <option value="0" {{ ($program->haspost ?? 1) == 0 ? 'selected' : '' }}>No</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label>Monetize certificate?</label>
+                                        <select name="monetize_certificate" class="form-control" required>
+                                            <option value="no" {{ ($program->monetize_certificate ?? 'no') === 'no' ? 'selected' : '' }}>No</option>
+                                            <option value="yes" {{ ($program->monetize_certificate ?? 'no') === 'yes' ? 'selected' : '' }}>Yes</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label>Certificate fee</label>
+                                        <input type="number" min="0" step="0.01" name="certificate_fee" class="form-control" value="{{ old('certificate_fee', $program->certificate_fee ?? '') }}" placeholder="Required when certificate is monetized">
+                                    </div>
+                                </div>
                                 
                                 <div class="col-md-6">
                                     <div class="mb-3">
@@ -408,6 +432,40 @@
                                     </div>
                                 </div>
                             </div>
+                        </fieldset>
+                        <fieldset class="field">
+                            <legend style="font-size: 1.2rem; font-weight: bold; color: #333; padding: 0 10px; width: auto; border-bottom: none;">WAACSP Membership Settings</legend>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label>Allow application for WAACSP membership?</label>
+                                        @php $waacspMembershipEnabled = old('allow_waacsp_membership', $program->allow_waacsp_membership ?? 'no'); @endphp
+                                        <select name="allow_waacsp_membership" id="allow_waacsp_membership" class="form-control" required>
+                                            <option value="no" {{ $waacspMembershipEnabled === 'no' ? 'selected' : '' }}>No</option>
+                                            <option value="yes" {{ $waacspMembershipEnabled === 'yes' ? 'selected' : '' }}>Yes</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-md-6" id="waacsp_membership_type_wrapper" style="display:none">
+                                    <div class="mb-3">
+                                        <label for="waacsp_membership_type">Membership Type</label>
+                                        <select name="waacsp_membership_type" id="waacsp_membership_type" class="form-control">
+                                            <option value="">Select membership type</option>
+                                            @foreach(['Associate', 'Certified', 'Professional', 'Fellow'] as $membershipType)
+                                                <option value="{{ $membershipType }}" {{ old('waacsp_membership_type', $program->waacsp_membership_type) === $membershipType ? 'selected' : '' }}>{{ $membershipType }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6 mt-3">
+                                <label>Require approved certificate payment for WAACSP application?</label>
+                                <select name="waacsp_membership_requires_paid_certificate" class="form-control" required>
+                                    <option value="no" {{ ($program->waacsp_membership_requires_paid_certificate ?? 'no') === 'no' ? 'selected' : '' }}>No</option>
+                                    <option value="yes" {{ ($program->waacsp_membership_requires_paid_certificate ?? 'no') === 'yes' ? 'selected' : '' }}>Yes</option>
+                                </select>
+                            </div>
+                            <small class="text-muted">Participants enrolled in this training can apply for the selected membership type when the global WAACSP membership feature is enabled.</small>
                         </fieldset>
                         <fieldset class="field">
                             <legend style="font-size: 1.2rem; font-weight: bold; color: #333; padding: 0 10px; width: auto; border-bottom: none;">Certificate settings</legend>
@@ -949,6 +1007,15 @@
        
         $("#sub-"+id).remove();
     });
+
+    function toggleWaacspMembershipType() {
+        const enabled = $('#allow_waacsp_membership').val() === 'yes';
+        $('#waacsp_membership_type_wrapper').toggle(enabled);
+        $('#waacsp_membership_type').prop('required', enabled);
+    }
+
+    $('#allow_waacsp_membership').on('change', toggleWaacspMembershipType);
+    toggleWaacspMembershipType();
 
 </script>
 @endsection

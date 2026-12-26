@@ -157,6 +157,17 @@
                                 </div>
                             </div>
                         </div>  
+                        <fieldset class="border rounded p-3 mb-3">
+                            <legend class="float-none w-auto px-2 fs-5 fw-bold">WAACSP Membership</legend>
+                            <div class="mb-3">
+                                <label for="waacsp_membership_status">Enable WAACSP membership applications site-wide?</label>
+                                <select name="waacsp_membership_status" id="waacsp_membership_status" class="form-control" required>
+                                    <option value="no" {{ old('waacsp_membership_status', $setting->waacsp_membership_status ?? 'no') === 'no' ? 'selected' : '' }}>No</option>
+                                    <option value="yes" {{ old('waacsp_membership_status', $setting->waacsp_membership_status ?? 'no') === 'yes' ? 'selected' : '' }}>Yes</option>
+                                </select>
+                                <small class="text-muted">When disabled, participants will not see the WAACSP membership application menu.</small>
+                            </div>
+                        </fieldset>
                         {{-- {{dd($setting->site_access_settings)}} --}}
                        <div class="row" style="background-color:red;padding:10px;color:white">
                             <div class="col-md-6">

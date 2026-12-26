@@ -21,6 +21,7 @@ use App\Http\Controllers\PopController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TestsController;
 use App\Http\Controllers\UtilityTaskController;
+use App\Http\Controllers\WaacspMembershipApplicationController;
 use App\Http\Controllers\WalletController;
 use App\Models\Transaction;
 use Illuminate\Support\Facades\File;
@@ -159,6 +160,10 @@ Route::middleware(['web.access'])->group(function () {
         Route::get('/dashboard', [HomeController::class, 'index'])->name('home');
         Route::post('/pay-with-account/{type}', [paymentController::class, 'payFromAccount'])->name('account.pay');
         Route::get('/home', [HomeController::class, 'index'])->name('home2');
+        Route::get('waacsp-membership-application', [WaacspMembershipApplicationController::class, 'index'])->name('participants.waacsp-membership.index');
+        Route::post('waacsp-membership-application', [WaacspMembershipApplicationController::class, 'store'])->name('participants.waacsp-membership.store');
+        Route::get('certificate-payment/{program}', [\App\Http\Controllers\CertificatePaymentController::class, 'create'])->whereNumber('program')->name('participants.certificate-payment.create');
+        Route::post('certificate-payment/{program}', [\App\Http\Controllers\CertificatePaymentController::class, 'store'])->whereNumber('program')->name('participants.certificate-payment.store');
         Route::post('assessment-start/{module}/{phase}', [\App\Http\Controllers\ParticipantAssessmentController::class, 'start'])->where('phase', 'pre|post')->whereNumber('module')->name('participant.attempt.start');
         Route::get('assessment-attempts/{attempt}', [\App\Http\Controllers\ParticipantAssessmentController::class, 'show'])->whereNumber('attempt')->name('participant.attempt.show');
         Route::post('assessment-attempts/{attempt}/answers', [\App\Http\Controllers\ParticipantAssessmentController::class, 'save'])->whereNumber('attempt')->name('participant.attempt.save');

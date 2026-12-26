@@ -195,6 +195,7 @@ class ProgramController extends Controller
             'p_start' => 'required',
             'p_end' => 'required',
             'hasmock' => 'required',
+            'haspost' => 'sometimes|boolean',
             'is_closed' => 'nullable',
             'early_bird_active_till' => 'nullable|date',
             'booking_form' => 'file|mimes:pdf|max:10000',
@@ -214,6 +215,8 @@ class ProgramController extends Controller
             'allow_payment_restrictions_for_completed_tests' => 'required',
             'allow_preferred_timing' => 'required',
             'allow_flexible_payment' => 'required',
+            'allow_waacsp_membership' => 'required|in:yes,no',
+            'waacsp_membership_type' => 'nullable|required_if:allow_waacsp_membership,yes|in:Associate,Certified,Professional,Fellow',
         ]);
 
         //Save booking form
@@ -257,6 +260,7 @@ class ProgramController extends Controller
             'p_start' => $data['p_start'],
             'p_end' => $data['p_end'],
             'hasmock' => $data['hasmock'],
+            'haspost' => $data['haspost'] ?? 1,
             'haspartpayment' => $data['haspartpayment'],
             'status' => $data['status'],
             'off_season' => $data['off_season'],
@@ -276,6 +280,8 @@ class ProgramController extends Controller
             'allow_payment_restrictions_for_completed_tests' => $data['allow_payment_restrictions_for_completed_tests'],
             'allow_preferred_timing' => $data['allow_preferred_timing'],
             'allow_flexible_payment' => $data['allow_flexible_payment'],
+            'allow_waacsp_membership' => $data['allow_waacsp_membership'],
+            'waacsp_membership_type' => $data['allow_waacsp_membership'] === 'yes' ? $data['waacsp_membership_type'] : null,
         ]);
 
         if ($request->has('sub_name') && $request->show_sub == 'yes') {
@@ -360,7 +366,27 @@ class ProgramController extends Controller
             'assessment_email_settings.resit_authorized' => 'sometimes|boolean',
             'assessment_email_settings.resit_revoked' => 'sometimes|boolean',
         ]);
-        $data = $request->only(['show_sub', 'p_name', 'p_abbr', 'p_amount', 'e_amount', 'early_bird_active_till', 'p_start', 'status', 'p_end', 'hasmock', 'off_season', 'is_closed','haspartpayment', 'show_modes', 'show_locations', 'allow_payment_restrictions', 'allow_payment_restrictions_for_materials', 'allow_payment_restrictions_for_pre_class_tests', 'allow_payment_restrictions_for_post_class_tests', 'allow_payment_restrictions_for_results', 'allow_payment_restrictions_for_certificates', 'allow_payment_restrictions_for_completed_tests', 'allow_preferred_timing', 'allow_flexible_payment', 'only_certified_should_see_certificate', 'program_lock', 'login_without_password','currencies', 'currency_values','ai_settings']);
+        $membershipData = $request->validate([
+            'allow_waacsp_membership' => 'required|in:yes,no',
+            'waacsp_membership_type' => 'nullable|required_if:allow_waacsp_membership,yes|in:Associate,Certified,Professional,Fellow',
+        ]);
+        $membershipData['waacsp_membership_type'] = $membershipData['allow_waacsp_membership'] === 'yes'
+            ? $membershipData['waacsp_membership_type']
+            : null;
+        $certificateData = $request->validate([
+            'monetize_certificate' => 'required|in:yes,no',
+            'certificate_fee' => 'nullable|required_if:monetize_certificate,yes|numeric|min:0.01',
+            'waacsp_membership_requires_paid_certificate' => 'required|in:yes,no',
+        ]);
+        if ($certificateData['monetize_certificate'] !== 'yes') {
+            $certificateData['certificate_fee'] = null;
+            $certificateData['waacsp_membership_requires_paid_certificate'] = 'no';
+        }
+
+        $wasCertificateMonetized = $program->monetize_certificate === 'yes';
+        $data = $request->only(['show_sub', 'p_name', 'p_abbr', 'p_amount', 'e_amount', 'early_bird_active_till', 'p_start', 'status', 'p_end', 'hasmock', 'haspost', 'off_season', 'is_closed','haspartpayment', 'show_modes', 'show_locations', 'allow_payment_restrictions', 'allow_payment_restrictions_for_materials', 'allow_payment_restrictions_for_pre_class_tests', 'allow_payment_restrictions_for_post_class_tests', 'allow_payment_restrictions_for_results', 'allow_payment_restrictions_for_certificates', 'allow_payment_restrictions_for_completed_tests', 'allow_preferred_timing', 'allow_flexible_payment', 'only_certified_should_see_certificate', 'program_lock', 'login_without_password','currencies', 'currency_values','ai_settings']);
+        $data = array_merge($data, $certificateData);
+        $data = array_merge($data, $membershipData);
 
         app(\App\Services\UploadService::class)->deleteAllFilesInAPublicFolder('certificate_previews');
 
@@ -472,6 +498,9 @@ class ProgramController extends Controller
         }
 
         $program->update($data);
+        if (!$wasCertificateMonetized && $data['monetize_certificate'] === 'yes') {
+            \App\Models\Transaction::where('program_id', $program->id)->update(['show_certificate' => 0]);
+        }
         
         if ($request->sub_name && $request->show_sub == 'yes') {
 

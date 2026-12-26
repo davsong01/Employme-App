@@ -43,6 +43,11 @@ Route::middleware(['admin.access'])->group(function () {
     
 
     Route::middleware(['auth.admin', 'impersonate.admin', 'permission'])->group(function () {
+        Route::get('certificate-payment-proofs', [\App\Http\Controllers\CertificatePaymentController::class, 'adminIndex'])->name('certificate.payment.proofs');
+        Route::get('certificate-payment-proofs/{proof}/file', [\App\Http\Controllers\CertificatePaymentController::class, 'proofFile'])->whereNumber('proof')->name('certificate.payment.proofs.file');
+        Route::post('certificate-payment-proofs/{proof}/review', [\App\Http\Controllers\CertificatePaymentController::class, 'review'])->whereNumber('proof')->name('certificate.payment.proofs.review');
+        Route::get('waacsp-applications', [\App\Http\Controllers\WaacspMembershipApplicationController::class, 'adminIndex'])->name('admin.waacsp-applications.index');
+        Route::post('waacsp-applications/{application}/resend', [\App\Http\Controllers\WaacspMembershipApplicationController::class, 'adminResend'])->whereNumber('application')->name('admin.waacsp-applications.resend');
         Route::get('email-logs', [\App\Http\Controllers\Admin\EmailLogController::class, 'index'])->name('admin.email-logs.index');
         Route::delete('email-logs', [\App\Http\Controllers\Admin\EmailLogController::class, 'clear'])->name('admin.email-logs.clear');
         Route::delete('email-logs/{emailLog}', [\App\Http\Controllers\Admin\EmailLogController::class, 'destroy'])->name('admin.email-logs.destroy');

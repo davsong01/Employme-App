@@ -26,6 +26,9 @@
                         class="fa fa-chalkboard"></i><span class="hide-menu">Pre Class Tests</span></a>
                     </li>    
                 @endif
+                @if(($program->monetize_certificate ?? 'no') === 'yes')
+                <li class="sidebar-item"><a href="{{ route('participants.certificate-payment.create', $program->id) }}" class="sidebar-link"><i class="fas fa-receipt"></i><span class="hide-menu">Certificate Payment</span></a></li>
+                @endif
                 <li class="sidebar-item"><a href="{{ route('participants.materials.index', ['p_id' => $program->id]) }}" class="sidebar-link"><i
                     class="fas fa-download"></i><span class="hide-menu">My Study Materials
                 </span></a>
@@ -40,12 +43,16 @@
                     class="fas fa-chalkboard-teacher"></i><span class="hide-menu">Program Instructor</span></a>
                 </li>
                 @endif
+                @if(($program->haspost ?? 1) == 1)
                 <li class="sidebar-item"><a href="{{ route('participants.tests.index', ['p_id'=>$program->id])}}" class="sidebar-link"><i
                     class="fas fa-question"></i><span class="hide-menu">Post Class Tests</span></a>
                 </li>
+                @endif
+                @if($program->hasresult == 1)
                 <li class="sidebar-item"><a href="{{ route('tests.results', ['p_id' => $program->id])}}" class="sidebar-link"><i
                     class="fas fa-question"></i><span class="hide-menu">My Completed Tests</span></a>
                 </li>
+                @endif
                 
                 @if($program->hasresult == 1 )
                 <li class="sidebar-item"><a href="{{ route('participants.results.show', ['result' => resolveAuthUser()->id, 'p_id' => $program->id]) }}" class="sidebar-link"><i class="fas fa-star-half-alt"></i><span class="hide-menu">My Result
