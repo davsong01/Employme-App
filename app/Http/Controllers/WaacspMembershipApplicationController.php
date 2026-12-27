@@ -66,7 +66,8 @@ class WaacspMembershipApplicationController extends Controller
             return false;
         }
 
-        if (!$application->certificate_path || !Storage::disk('uploads')->exists($application->certificate_path)) {
+        $certificateExists = $application->certificate_path && Storage::disk('uploads')->exists($application->certificate_path);
+        if (!$certificateExists && $application->membership_type !== 'Associate') {
             $application->update(['sync_status' => 'failed', 'sync_response' => 'The uploaded certificate image could not be found.', 'submitted_at' => null]);
             return false;
         }
@@ -77,19 +78,21 @@ class WaacspMembershipApplicationController extends Controller
         $application->update(['sync_status' => 'pending', 'sync_response' => null]);
 
         try {
-            $file = fopen(Storage::disk('uploads')->path($application->certificate_path), 'r');
-            $response = Http::acceptJson()
+            $request = Http::acceptJson()
                 ->withToken($token)
-                ->attach('certificate', $file, basename($application->certificate_path))
-                ->timeout(30)
-                ->post(config('services.waacsp_membership.api_url'), [
-                    ...($application->application_data ?? []),
-                    'application_type' => $application->membership_type,
-                    'source' => 'employme',
-                    'employme_application_id' => $application->id,
-                    'program_ids' => json_encode($programIds),
-                    'program_names' => json_encode($programs->pluck('p_name')->values()->all()),
-                ]);
+                ->timeout(30);
+            if ($certificateExists) {
+                $file = fopen(Storage::disk('uploads')->path($application->certificate_path), 'r');
+                $request = $request->attach('certificate', $file, basename($application->certificate_path));
+            }
+            $response = $request->post(config('services.waacsp_membership.api_url'), [
+                ...($application->application_data ?? []),
+                'application_type' => $application->membership_type,
+                'source' => 'employme',
+                'employme_application_id' => $application->id,
+                'program_ids' => json_encode($programIds),
+                'program_names' => json_encode($programs->pluck('p_name')->values()->all()),
+            ]);
 
             $successful = $response->successful();
             $application->update([
@@ -172,10 +175,24 @@ class WaacspMembershipApplicationController extends Controller
         abort_unless(checkRoleHas(['Student']), 403);
         abort_unless(Settings::value('waacsp_membership_status') === 'yes', 404);
 
-        $validated = $request->validate([
+        $rules = [
             'membership_type' => 'required|in:' . implode(',', self::MEMBERSHIP_TYPES),
             'program_ids' => 'required|array|min:1',
             'program_ids.*' => 'required|integer',
+        ];
+
+        if ($request->input('membership_type') === 'Associate') {
+            $rules += [
+                'fname' => 'required|string|min:2|max:100',
+                'mname' => 'nullable|string|max:100',
+                'lname' => 'required|string|min:2|max:100',
+                'career_sector' => 'required|string|max:255',
+                'gender' => 'required|in:Male,Female',
+                'location' => 'required|string|max:255',
+                'linkedin' => 'nullable|url|max:255',
+            ];
+        } else {
+            $rules += [
             'fname' => 'required|string|min:2|max:100',
             'mname' => 'nullable|string|max:100',
             'lname' => 'required|string|min:2|max:100',
@@ -198,11 +215,21 @@ class WaacspMembershipApplicationController extends Controller
             'twitter' => 'nullable|url|max:255',
             'facebook' => 'nullable|url|max:255',
             'certificate' => 'required|image|mimes:jpg,jpeg,png|max:1024',
-        ], [
+            ];
+        }
+
+        $validated = $request->validate($rules, [
             'nyics.max' => 'Years in customer service must not exceed 100 years.',
         ]);
 
         $user = resolveAuthUser();
+        if ($validated['membership_type'] === 'Associate') {
+            if (blank($user->email) || blank($user->phone)) {
+                return back()->withErrors(['membership_type' => 'Add an email address and phone number to your EmployMe profile before submitting this application.'])->withInput();
+            }
+            $validated['email'] = $user->email;
+            $validated['phone'] = $user->phone;
+        }
         $eligiblePrograms = $this->eligiblePrograms()->get($validated['membership_type'], collect());
         $selectedProgramIds = collect($validated['program_ids'])->map(fn ($id) => (int) $id)->unique()->values();
         $allowedProgramIds = $eligiblePrograms->pluck('id')->map(fn ($id) => (int) $id);
@@ -216,13 +243,16 @@ class WaacspMembershipApplicationController extends Controller
             return back()->with('message', "Your {$validated['membership_type']} membership application has already been sent to WAACSP.");
         }
 
-        $certificatePath = $request->file('certificate')->storeAs(
-            'waacsp-membership-applications/' . $user->id,
-            Str::uuid() . '.' . $request->file('certificate')->getClientOriginalExtension(),
-            'uploads'
-        );
+        $certificatePath = null;
+        if ($request->hasFile('certificate')) {
+            $certificatePath = $request->file('certificate')->storeAs(
+                'waacsp-membership-applications/' . $user->id,
+                Str::uuid() . '.' . $request->file('certificate')->getClientOriginalExtension(),
+                'uploads'
+            );
+        }
 
-        $formData = collect($validated)->except(['program_ids', 'certificate'])->all();
+        $formData = collect($validated)->except(['program_ids', 'certificate', 'membership_type'])->all();
         $application = WaacspMembershipApplication::updateOrCreate(
             ['user_id' => $user->id, 'membership_type' => $validated['membership_type']],
             [

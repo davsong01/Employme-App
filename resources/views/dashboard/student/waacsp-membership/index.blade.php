@@ -38,7 +38,7 @@
     <header class="waacsp-hero">
         <span class="waacsp-hero-kicker"><i class="fas fa-award"></i> WEST AFRICA ASSOCIATION OF CUSTOMER SERVICE PROFESSIONALS</span>
         <h1>WAACSP membership application</h1>
-        <p>Complete your application for professional membership. Your eligible training programs determine the membership type available to you; each type is reviewed and submitted separately.</p>
+        <p>Complete your WAACSP membership application. Your eligible training programs determine the membership type available to you; each type is reviewed and submitted separately.</p>
     </header>
 
     @foreach(['Associate', 'Certified', 'Professional', 'Fellow'] as $membershipType)
