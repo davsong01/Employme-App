@@ -15,7 +15,7 @@
                 <div class="row">
                     <div class="col-lg-12">
                         <h1>Access unavailable</h1>
-                        <p>{{ $exception->getMessage() ?: 'You do not have permission to access this page.' }}</p>
+                        <p>{{ $exception->getMessage() ?: 'You do not have permission to access that page.' }}</p>
                         <p>
                         {{-- <a href="{{ url()->previous() }}" class="btn btn-primary">REFRESH</a> --}}
                     </div>
