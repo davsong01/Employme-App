@@ -108,10 +108,10 @@ class ApiController extends Controller
     }
 
     public function verifyCertificateNumber(Request $request, CertificateService $certificate ){
-        $appToken = (string) config('services.waacsp_membership.api_token');
+        $appToken = (string) Settings::value('token');
         if (trim($appToken) === '') {
             return response()->json([
-                'error' => 'EmployMe WAACSP API token is not configured.',
+                'error' => 'EmployMe WAACSP API token is not configured on host server.',
             ], 503);
         }
 
