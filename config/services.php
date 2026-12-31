@@ -27,7 +27,7 @@ return [
 
     'waacsp_membership' => [
         'api_url' => env('WAACSP_MEMBERSHIP_API_URL', 'https://thewaacsp.com/api/membership-applications'),
-        'api_token' => env('WAACSP_MEMBERSHIP_API_TOKEN'),
+        'api_token' => env('EMPLOYME_WAACSP_API_TOKEN'),
     ],
 
     'ses' => [

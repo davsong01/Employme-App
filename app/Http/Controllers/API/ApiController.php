@@ -108,16 +108,21 @@ class ApiController extends Controller
     }
 
     public function verifyCertificateNumber(Request $request, CertificateService $certificate ){
-        // check if server has token
-        $app_token = Settings::value('token');
-        $token = $request->header('token');
+        $appToken = (string) config('services.waacsp_membership.api_token');
+        if (trim($appToken) === '') {
+            return response()->json([
+                'error' => 'EmployMe WAACSP API token is not configured.',
+            ], 503);
+        }
 
-        if(base64_decode(base64_decode($token)) != $app_token){
+        $encodedToken = base64_decode((string) $request->header('token'), true);
+        $token = $encodedToken === false ? false : base64_decode($encodedToken, true);
+        if ($token === false || !hash_equals($appToken, $token)) {
             return response()->json([
                 'error' => 'Could not honour request, Invalid Credentials',
             ], 401);
         }
-        
+
         $certificate_number = $certificate->normalizeCertificateNumber($request->get('certificate_number'));
         $service = $certificate->verify($certificate_number);
         

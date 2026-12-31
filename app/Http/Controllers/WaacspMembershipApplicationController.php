@@ -60,7 +60,7 @@ class WaacspMembershipApplicationController extends Controller
 
     private function sendToWaacsp(WaacspMembershipApplication $application): bool
     {
-        $token = Settings::value('token') ?: config('services.waacsp_membership.api_token');
+        $token = config('services.waacsp_membership.api_token');
         if (!$token) {
             $application->update(['sync_status' => 'failed', 'sync_response' => 'WAACSP API token is not configured.', 'submitted_at' => null]);
             return false;
@@ -132,7 +132,7 @@ class WaacspMembershipApplicationController extends Controller
         abort_unless(canUserAccessPermission(['admin.waacsp-applications.index'])['admin.waacsp-applications.index'], 403);
 
         $url = config('services.waacsp_membership.api_url');
-        $token = Settings::value('token') ?: config('services.waacsp_membership.api_token');
+        $token = config('services.waacsp_membership.api_token');
 
         if (!$url || !$token) {
             return back()->with('error', 'Connection test could not run because the WAACSP API URL or token is not configured.');
